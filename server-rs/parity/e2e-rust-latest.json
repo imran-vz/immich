@@ -390,7 +390,7 @@
       "/tags > DELETE /tags/:id > should delete a nested tag (leaf)": "passed",
       "/tags > DELETE /tags/:id > should delete a nested tag (root)": "passed",
       "/tags > DELETE /tags/:id > should delete a tag": "passed",
-      "/tags > DELETE /tags/:id/assets > should be able to remove own asset from own tag": "failed",
+      "/tags > DELETE /tags/:id/assets > should be able to remove own asset from own tag": "passed",
       "/tags > DELETE /tags/:id/assets > should remove duplicate assets only once": "skipped",
       "/tags > GET /tags > should return a list of tags": "passed",
       "/tags > GET /tags > should return a nested tags": "passed",

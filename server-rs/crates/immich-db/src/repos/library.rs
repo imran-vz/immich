@@ -359,7 +359,8 @@ pub async fn create_all(
         .map(|asset| asset.original_file_name.as_str())
         .collect();
     sqlx::query_scalar(
-        r#"insert into "asset" (
+        r#"with "inserted" as (
+insert into "asset" (
   "ownerId",
   "libraryId",
   "checksum",
@@ -392,9 +393,25 @@ order by
   "item"."position"
 on conflict ("ownerId", "libraryId", "checksum")
 where
-  "libraryId" is not null do nothing
+  "libraryId" is not null do update
+set
+  "isOffline" = false,
+  "deletedAt" = case
+    when "asset"."status" = 'trashed' then "asset"."deletedAt"
+  end
+where
+  "asset"."isOffline" = true
+  and "asset"."status" != 'deleted'
 returning
-  "id""#,
+  "id",
+  xmax = 0 as "isNew"
+)
+select
+  "id"
+from
+  "inserted"
+where
+  "isNew" = true"#,
     )
     .bind(owner_id)
     .bind(library_id)
