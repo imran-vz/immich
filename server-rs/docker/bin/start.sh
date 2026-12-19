@@ -17,6 +17,7 @@ lib_path="/usr/lib/$(arch)-linux-gnu/libmimalloc.so.3"
 if [ -f "$lib_path" ]; then
   export LD_PRELOAD="$lib_path"
   export MIMALLOC_PURGE_DELAY="${MIMALLOC_PURGE_DELAY:-0}"
+  export MIMALLOC_ALLOW_THP="${MIMALLOC_ALLOW_THP:-0}"
 else
   log_message "skipping libmimalloc - path not found $lib_path"
 fi
