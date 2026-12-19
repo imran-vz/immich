@@ -1,0 +1,7 @@
+[alias]
+xtask = "run --quiet --package xtask --"
+
+[env]
+PKG_CONFIG_PATH = { value = "/opt/homebrew/opt/libarchive/lib/pkgconfig", force = false }
+LIBRARY_PATH = { value = "/opt/homebrew/lib", force = false }
+TURBOJPEG_SOURCE = { value = "pkg-config", force = false }

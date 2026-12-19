@@ -1,0 +1,196 @@
+{
+ "cases": [
+  {
+   "fields": [
+    [
+     "fileCreatedAt",
+     "bad"
+    ],
+    [
+     "duration",
+     "abc"
+    ],
+    [
+     "isFavorite",
+     "yes"
+    ],
+    [
+     "metadata",
+     "[{"
+    ],
+    [
+     "livePhotoVideoId",
+     "x"
+    ],
+    [
+     "visibility",
+     "nope"
+    ]
+   ],
+   "errors": [
+    {
+     "code": "invalid_format",
+     "path": [
+      "fileCreatedAt"
+     ],
+     "message": "Invalid input: expected ISO 8601 datetime string, received string",
+     "format": "datetime"
+    },
+    {
+     "code": "invalid_type",
+     "path": [
+      "fileModifiedAt"
+     ],
+     "message": "Invalid input: expected ISO 8601 datetime string, received undefined"
+    },
+    {
+     "code": "invalid_type",
+     "path": [
+      "duration"
+     ],
+     "message": "Invalid input: expected number, received NaN"
+    },
+    {
+     "code": "invalid_value",
+     "path": [
+      "isFavorite"
+     ],
+     "message": "Invalid option: expected one of \"true\"|\"false\""
+    },
+    {
+     "code": "invalid_value",
+     "path": [
+      "visibility"
+     ],
+     "message": "Invalid option: expected one of \"archive\"|\"timeline\"|\"hidden\"|\"locked\""
+    },
+    {
+     "code": "invalid_format",
+     "path": [
+      "livePhotoVideoId"
+     ],
+     "message": "Invalid UUID",
+     "format": "uuid"
+    },
+    {
+     "code": "custom",
+     "path": [
+      "metadata"
+     ],
+     "message": "Invalid input: expected JSON string, received string"
+    }
+   ]
+  },
+  {
+   "fields": [
+    [
+     "fileCreatedAt",
+     "2024-01-01T00:00:00Z"
+    ],
+    [
+     "fileCreatedAt",
+     "2024-01-01T00:00:00Z"
+    ],
+    [
+     "duration",
+     "-1"
+    ],
+    [
+     "metadata",
+     "[{\"key\":\"bad\",\"value\":1}]"
+    ],
+    [
+     "filename[a]",
+     "x"
+    ]
+   ],
+   "errors": [
+    {
+     "code": "invalid_type",
+     "path": [
+      "fileCreatedAt"
+     ],
+     "message": "Invalid input: expected ISO 8601 datetime string, received object"
+    },
+    {
+     "code": "invalid_type",
+     "path": [
+      "fileModifiedAt"
+     ],
+     "message": "Invalid input: expected ISO 8601 datetime string, received undefined"
+    },
+    {
+     "code": "too_small",
+     "path": [
+      "duration"
+     ],
+     "message": "Too small: expected number to be >=0",
+     "minimum": 0,
+     "inclusive": true
+    },
+    {
+     "code": "invalid_type",
+     "path": [
+      "filename"
+     ],
+     "message": "Invalid input: expected string, received object"
+    },
+    {
+     "code": "invalid_type",
+     "path": [
+      "metadata",
+      "0",
+      "value"
+     ],
+     "message": "Invalid input: expected record, received number"
+    }
+   ]
+  },
+  {
+   "fields": [
+    [
+     "duration",
+     "1.5"
+    ],
+    [
+     "metadata",
+     "5"
+    ],
+    [
+     "isFavorite",
+     "true"
+    ]
+   ],
+   "errors": [
+    {
+     "code": "invalid_type",
+     "path": [
+      "fileCreatedAt"
+     ],
+     "message": "Invalid input: expected ISO 8601 datetime string, received undefined"
+    },
+    {
+     "code": "invalid_type",
+     "path": [
+      "fileModifiedAt"
+     ],
+     "message": "Invalid input: expected ISO 8601 datetime string, received undefined"
+    },
+    {
+     "code": "invalid_type",
+     "path": [
+      "duration"
+     ],
+     "message": "Invalid input: expected int, received number"
+    },
+    {
+     "code": "invalid_type",
+     "path": [
+      "metadata"
+     ],
+     "message": "Invalid input: expected array, received number"
+    }
+   ]
+  }
+ ]
+}

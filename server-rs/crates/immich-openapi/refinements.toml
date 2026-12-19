@@ -1,0 +1,71 @@
+schemas = [
+    "ActivityCreateDto",
+    "AdminConfigOAuthDto",
+    "AdminConfigUploadDto",
+    "AssetBulkUpdateDto",
+    "AssetEditActionItemDto",
+    "CreateAlbumDto",
+    "DateFilter",
+    "DateFilterNullable",
+    "EnumFilterAssetType",
+    "EnumFilterAssetVisibility",
+    "IdFilter",
+    "IdFilterNullable",
+    "IdsFilter",
+    "LoginCredentialDto",
+    "MemoryCreateDto",
+    "MemoryUpdateDto",
+    "MetadataSearchDto",
+    "NumberFilter",
+    "NumberFilterNullable",
+    "PeopleUpdateItem",
+    "PeopleUsersUpsertDto",
+    "PersonCreateDto",
+    "PersonUpdateDto",
+    "RandomSearchDto",
+    "SearchFilterBranch",
+    "SessionCreateDto",
+    "SetMaintenanceModeDto",
+    "SharedLinkCreateDto",
+    "SharedLinkEditDto",
+    "SignUpDto",
+    "SmartSearchDto",
+    "StatisticsSearchDto",
+    "StringFilter",
+    "StringFilterNullable",
+    "StringPatternFilter",
+    "TagCreateDto",
+    "TagUpdateDto",
+    "UpdateAlbumDto",
+    "UpdateAssetDto",
+    "UserAdminCreateDto",
+    "UserAdminUpdateDto",
+    "UserUpdateMeDto",
+]
+params = [
+    "getMyCalendarHeatmap",
+    "getTimeBucket",
+    "getTimeBuckets",
+    "getUserCalendarHeatmapAdmin",
+    "reverseGeocode",
+]
+
+[fields]
+"AdminConfigAppriseDto.url" = "apprise_url"
+"AdminConfigOAuthDto.accountManagementUrl" = "account_management_url"
+"AdminConfigOAuthDto.endSessionEndpoint" = "end_session_endpoint"
+"AdminConfigOAuthDto.issuerUrl" = "issuer_url"
+"AppriseNotificationsUpdate.tag" = "apprise_tag"
+"AssetBulkUpdateDto.rating" = "rating"
+"AssetEditsCreateDto.edits" = "unique_edit_actions"
+"CreateLibraryDto.exclusionPatterns" = "library_paths"
+"CreateLibraryDto.importPaths" = "library_paths"
+"PeopleUpdateItem.birthDate" = "birth_date"
+"PeopleUsersUpsertDto.personIds" = "unique_items"
+"PeopleUsersUpsertDto.sharedWithIds" = "unique_items"
+"PersonCreateDto.birthDate" = "birth_date"
+"PersonUpdateDto.birthDate" = "birth_date"
+"RotateParameters.angle" = "rotate_angle"
+"UpdateAssetDto.rating" = "rating"
+"UpdateLibraryDto.exclusionPatterns" = "library_paths"
+"UpdateLibraryDto.importPaths" = "library_paths"

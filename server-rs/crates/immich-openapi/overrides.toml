@@ -1,0 +1,46 @@
+setup = ["signUpAdmin", "startDatabaseRestoreFlow"]
+permission_not_required = ["validateAccessToken", "startRegistration", "finishRegistration", "getWorkflowTriggers", "getMyApiKey"]
+body_before_params = ["removeAssetFromAlbum", "removeMemoryAssets", "untagAssets"]
+
+[strict_query]
+searchLargeAssets = ["isEncoded", "isFavorite", "isMotion", "isNotInAlbum", "isOffline", "withDeleted", "withExif", "rating", "albumIds", "personIds", "tagIds"]
+searchPlugins = ["enabled"]
+searchPluginMethods = ["enabled"]
+searchWorkflows = ["enabled", "logging"]
+
+[comma_split_query]
+getQueueJobs = ["status"]
+
+[query_defaults]
+getAssetsByOriginalPath = { path = "" }
+
+[pattern_messages]
+"^[a-zA-Z0-9_\\-.]+$" = "Filename contains invalid characters"
+"^(init\\.mp4|seg_\\d+\\.m4s)$" = "Invalid HLS segment filename"
+"^[^/]*$" = "Tag name cannot contain slash characters (\"/\")"
+"^(?:[01]\\d|2[0-3]):[0-5]\\d$" = { typeof_prefix = "Invalid input: expected string in HH:MM format, received ", format = "time" }
+
+[fields."PersonCreateDto.birthDate"]
+zod_messages = true
+
+[fields."PersonUpdateDto.birthDate"]
+zod_messages = true
+
+[fields."PeopleUpdateItem.birthDate"]
+zod_messages = true
+
+[fields."DownloadArchiveDto.assetIds"]
+comma_split = true
+
+[fields."DownloadArchiveDto.edited"]
+loose_bool = true
+
+[fields."PartnerResponseDto.profileChangedAt"]
+raw_date = true
+
+[fields."AssetEditActionItemDto.parameters"]
+union_message = "Invalid parameters for action, expected keys by action: crop: [x, y, width, height]; rotate: [angle]; mirror: [axis]"
+
+[response_schemas.IntegrityReportResponseDto."/properties/items/items"]
+unset = ["/properties/id/pattern"]
+properties = { assetId = { type = ["string", "null"], format = "uuid" }, fileAssetId = { type = ["string", "null"], format = "uuid" }, createdAt = { type = "string", format = "date-time" } }

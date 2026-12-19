@@ -1,0 +1,12 @@
+{% import "components.html" as c %}
+{% if custom_html %}
+{{ c.custom(custom_html) }}
+{% else %}
+{{ c.greeting(recipient_name) }}
+<p style="font-size:14px;line-height:24px;margin-top:16px;margin-bottom:16px">New media has been added to <strong>{{ album_name }}</strong>.<br/> Check it out!</p>
+{% endif %}
+{% if cid %}
+{{ c.thumbnail(cid) }}
+{% endif %}
+{{ c.button(album_url, "View Album") }}
+{{ c.fallback_link("If you cannot click the button use the link below to view the album.", album_url) }}

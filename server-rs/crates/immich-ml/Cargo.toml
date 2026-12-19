@@ -1,0 +1,37 @@
+[package]
+name = "immich-ml"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+axum = { version = "0.8.9", features = ["multipart"] }
+native_core = { workspace = true }
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "tracing", "api-31"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream"] }
+rs-vips = { version = "0.7", default-features = false }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+turbojpeg = { version = "1.6.0", default-features = false, features = ["pkg-config"] }
+tokenizers = { version = "0.23.1", default-features = false, features = ["onig"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "net", "fs", "io-util"] }
+futures = "0.3"
+tracing = "0.1.45"
+zmij = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["download-binaries", "copy-dylibs", "tls-native"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["load-dynamic"] }
+
+[dev-dependencies]
+tower = { version = "0.5.3", features = ["util"] }
+http-body-util = "0.1.5"
+tokio = { version = "1.54.2", features = ["test-util", "macros", "rt-multi-thread"] }

@@ -1,0 +1,3112 @@
+{
+  "order": {
+    "ActivityCreateDto": [
+      "albumId",
+      "assetId",
+      "type",
+      "comment"
+    ],
+    "ActivityDto": [
+      "albumId",
+      "assetId"
+    ],
+    "ActivityResponseDto": [
+      "id",
+      "createdAt",
+      "user",
+      "assetId",
+      "type",
+      "comment"
+    ],
+    "ActivitySearchDto": [
+      "albumId",
+      "assetId",
+      "type",
+      "level",
+      "userId"
+    ],
+    "ActivityStatisticsResponseDto": [
+      "comments",
+      "likes"
+    ],
+    "AddUsersDto": [
+      "albumUsers"
+    ],
+    "AdminConfigAppriseDto": [
+      "enabled",
+      "url",
+      "configId",
+      "username",
+      "password",
+      "timeout"
+    ],
+    "AdminConfigBackupsDto": [
+      "database"
+    ],
+    "AdminConfigClipDto": [
+      "enabled",
+      "modelName"
+    ],
+    "AdminConfigDatabaseBackupDto": [
+      "enabled",
+      "cronExpression",
+      "keepLastAmount"
+    ],
+    "AdminConfigDto": [
+      "backup",
+      "upload",
+      "ffmpeg",
+      "integrityChecks",
+      "job",
+      "logging",
+      "machineLearning",
+      "map",
+      "reverseGeocoding",
+      "metadata",
+      "oauth",
+      "passkey",
+      "passwordLogin",
+      "storageTemplate",
+      "image",
+      "newVersionCheck",
+      "nightlyTasks",
+      "trash",
+      "theme",
+      "library",
+      "notifications",
+      "templates",
+      "server",
+      "user"
+    ],
+    "AdminConfigDuplicateDetectionDto": [
+      "enabled",
+      "maxDistance"
+    ],
+    "AdminConfigFFmpegDto": [
+      "crf",
+      "threads",
+      "preset",
+      "targetVideoCodec",
+      "acceptedVideoCodecs",
+      "targetAudioCodec",
+      "acceptedAudioCodecs",
+      "acceptedContainers",
+      "targetResolution",
+      "maxBitrate",
+      "bframes",
+      "refs",
+      "gopSize",
+      "temporalAQ",
+      "cqMode",
+      "twoPass",
+      "preferredHwDevice",
+      "transcode",
+      "accel",
+      "accelDecode",
+      "tonemap",
+      "realtime"
+    ],
+    "AdminConfigFFmpegRealtimeDto": [
+      "enabled",
+      "videoCodecs",
+      "resolutions"
+    ],
+    "AdminConfigFacesDto": [
+      "import"
+    ],
+    "AdminConfigFacialRecognitionDto": [
+      "enabled",
+      "modelName",
+      "minScore",
+      "maxDistance",
+      "minFaces"
+    ],
+    "AdminConfigFieldDto": [
+      "key",
+      "envName",
+      "value",
+      "sources",
+      "isEditable"
+    ],
+    "AdminConfigFieldSourceDto": [
+      "source",
+      "value"
+    ],
+    "AdminConfigGeneratedFullsizeImageDto": [
+      "enabled",
+      "format",
+      "quality",
+      "progressive",
+      "effort"
+    ],
+    "AdminConfigGeneratedImageDto": [
+      "format",
+      "quality",
+      "size",
+      "progressive",
+      "effort"
+    ],
+    "AdminConfigImageDto": [
+      "thumbnail",
+      "preview",
+      "fullsize",
+      "colorspace",
+      "extractEmbedded"
+    ],
+    "AdminConfigIntegrityChecksDto": [
+      "missingFiles",
+      "untrackedFiles",
+      "checksumFiles"
+    ],
+    "AdminConfigIntegrityChecksumJobDto": [
+      "enabled",
+      "cronExpression",
+      "timeLimit",
+      "percentageLimit"
+    ],
+    "AdminConfigIntegrityJobDto": [
+      "enabled",
+      "cronExpression"
+    ],
+    "AdminConfigJobDto": [
+      "thumbnailGeneration",
+      "metadataExtraction",
+      "videoConversion",
+      "faceDetection",
+      "smartSearch",
+      "backgroundTask",
+      "migration",
+      "search",
+      "sidecar",
+      "library",
+      "notifications",
+      "ocr",
+      "workflow",
+      "editor",
+      "integrityCheck"
+    ],
+    "AdminConfigJobSettingsDto": [
+      "concurrency"
+    ],
+    "AdminConfigLibraryDto": [
+      "scan",
+      "watch"
+    ],
+    "AdminConfigLibraryScanDto": [
+      "enabled",
+      "cronExpression"
+    ],
+    "AdminConfigLibraryWatchDto": [
+      "enabled"
+    ],
+    "AdminConfigLoggingDto": [
+      "enabled",
+      "level"
+    ],
+    "AdminConfigMachineLearningAvailabilityChecksDto": [
+      "enabled",
+      "timeout",
+      "interval"
+    ],
+    "AdminConfigMachineLearningDto": [
+      "enabled",
+      "urls",
+      "availabilityChecks",
+      "clip",
+      "duplicateDetection",
+      "facialRecognition",
+      "ocr"
+    ],
+    "AdminConfigMapDto": [
+      "enabled",
+      "lightStyle",
+      "darkStyle"
+    ],
+    "AdminConfigMetadataDto": [
+      "faces"
+    ],
+    "AdminConfigNewVersionCheckDto": [
+      "enabled",
+      "channel"
+    ],
+    "AdminConfigNightlyTasksDto": [
+      "startTime",
+      "databaseCleanup",
+      "missingThumbnails",
+      "clusterNewFaces",
+      "generateMemories",
+      "syncQuotaUsage",
+      "removeStaleUploads"
+    ],
+    "AdminConfigNotificationsDto": [
+      "smtp",
+      "apprise"
+    ],
+    "AdminConfigOAuthDto": [
+      "autoLaunch",
+      "autoRegister",
+      "buttonText",
+      "clientId",
+      "clientSecret",
+      "tokenEndpointAuthMethod",
+      "timeout",
+      "allowInsecureRequests",
+      "defaultStorageQuota",
+      "enabled",
+      "issuerUrl",
+      "accountManagementUrl",
+      "scope",
+      "prompt",
+      "endSessionEndpoint",
+      "signingAlgorithm",
+      "profileSigningAlgorithm",
+      "storageLabelClaim",
+      "storageQuotaClaim",
+      "roleClaim",
+      "mobileOverrideEnabled",
+      "mobileRedirectUri"
+    ],
+    "AdminConfigOcrDto": [
+      "enabled",
+      "modelName",
+      "maxResolution",
+      "minDetectionScore",
+      "minRecognitionScore"
+    ],
+    "AdminConfigPasskeyDto": [
+      "enabled",
+      "domain",
+      "additionalDomains"
+    ],
+    "AdminConfigPasswordLoginDto": [
+      "enabled"
+    ],
+    "AdminConfigReverseGeocodingDto": [
+      "enabled"
+    ],
+    "AdminConfigServerDto": [
+      "externalDomain",
+      "loginPageMessage",
+      "publicUsers"
+    ],
+    "AdminConfigSmtpDto": [
+      "enabled",
+      "from",
+      "replyTo",
+      "transport"
+    ],
+    "AdminConfigSmtpTransportDto": [
+      "ignoreCert",
+      "host",
+      "port",
+      "secure",
+      "username",
+      "password"
+    ],
+    "AdminConfigStorageTemplateDto": [
+      "enabled",
+      "hashVerificationEnabled",
+      "template"
+    ],
+    "AdminConfigTemplateEmailsDto": [
+      "welcomeTemplate",
+      "albumInviteTemplate",
+      "albumUpdateTemplate"
+    ],
+    "AdminConfigTemplatesDto": [
+      "email"
+    ],
+    "AdminConfigThemeDto": [
+      "customCss"
+    ],
+    "AdminConfigTrashDto": [
+      "enabled",
+      "days"
+    ],
+    "AdminConfigUploadDto": [
+      "maxSize",
+      "minSize",
+      "maxAppendSize",
+      "minAppendSize",
+      "maxAge"
+    ],
+    "AdminConfigUserDto": [
+      "deleteDelay"
+    ],
+    "AdminOnboardingResponseDto": [
+      "isOnboarded"
+    ],
+    "AdminOnboardingUpdateDto": [
+      "isOnboarded"
+    ],
+    "AlbumResponseDto": [
+      "id",
+      "albumName",
+      "description",
+      "createdAt",
+      "updatedAt",
+      "albumThumbnailAssetId",
+      "shared",
+      "albumUsers",
+      "hasSharedLink",
+      "assetCount",
+      "lastModifiedAssetTimestamp",
+      "startDate",
+      "endDate",
+      "isActivityEnabled",
+      "isPinned",
+      "order",
+      "contributorCounts"
+    ],
+    "AlbumStatisticsResponseDto": [
+      "owned",
+      "shared",
+      "notShared"
+    ],
+    "AlbumUserAddDto": [
+      "userId",
+      "role"
+    ],
+    "AlbumUserCreateDto": [
+      "userId",
+      "role"
+    ],
+    "AlbumUserParamDto": [
+      "id",
+      "userId"
+    ],
+    "AlbumUserResponseDto": [
+      "user",
+      "role"
+    ],
+    "AlbumsAddAssetsDto": [
+      "albumIds",
+      "assetIds"
+    ],
+    "AlbumsAddAssetsResponseDto": [
+      "success",
+      "error"
+    ],
+    "AlbumsResponse": [
+      "defaultAssetOrder"
+    ],
+    "AlbumsUpdate": [
+      "defaultAssetOrder"
+    ],
+    "ApiKeyCreateDto": [
+      "name",
+      "permissions"
+    ],
+    "ApiKeyCreateResponseDto": [
+      "id",
+      "name",
+      "createdAt",
+      "updatedAt",
+      "permissions",
+      "secret",
+      "apiKey"
+    ],
+    "ApiKeyResponseDto": [
+      "id",
+      "name",
+      "createdAt",
+      "updatedAt",
+      "permissions"
+    ],
+    "ApiKeyUpdateDto": [
+      "name",
+      "permissions"
+    ],
+    "AppriseNotificationsResponse": [
+      "enabled",
+      "albumInvite",
+      "albumUpdate",
+      "urls",
+      "useServerConfig",
+      "tag"
+    ],
+    "AppriseNotificationsUpdate": [
+      "enabled",
+      "albumInvite",
+      "albumUpdate",
+      "urls",
+      "useServerConfig",
+      "tag"
+    ],
+    "AppriseTagsResponseDto": [
+      "enabled",
+      "tags"
+    ],
+    "AssetBulkDeleteDto": [
+      "ids",
+      "force"
+    ],
+    "AssetBulkUpdateDto": [
+      "isFavorite",
+      "visibility",
+      "dateTimeOriginal",
+      "latitude",
+      "longitude",
+      "rating",
+      "description",
+      "ids",
+      "duplicateId",
+      "dateTimeRelative",
+      "timeZone"
+    ],
+    "AssetBulkUploadCheckDto": [
+      "assets"
+    ],
+    "AssetBulkUploadCheckItem": [
+      "id",
+      "checksum"
+    ],
+    "AssetBulkUploadCheckResponseDto": [
+      "results"
+    ],
+    "AssetBulkUploadCheckResult": [
+      "id",
+      "action",
+      "reason",
+      "assetId",
+      "isTrashed"
+    ],
+    "AssetCopyDto": [
+      "sourceId",
+      "targetId",
+      "sharedLinks",
+      "albums",
+      "sidecar",
+      "stack",
+      "favorite"
+    ],
+    "AssetDownloadOriginalDto": [
+      "edited"
+    ],
+    "AssetEditActionItemDto": [
+      "action",
+      "parameters"
+    ],
+    "AssetEditActionItemResponseDto": [
+      "action",
+      "parameters",
+      "id"
+    ],
+    "AssetEditsCreateDto": [
+      "edits"
+    ],
+    "AssetEditsResponseDto": [
+      "assetId",
+      "edits"
+    ],
+    "AssetFaceCreateDto": [
+      "personId",
+      "assetId",
+      "userId",
+      "imageWidth",
+      "imageHeight",
+      "x",
+      "y",
+      "width",
+      "height"
+    ],
+    "AssetFaceDeleteDto": [
+      "force"
+    ],
+    "AssetFaceResponseDto": [
+      "id",
+      "imageHeight",
+      "imageWidth",
+      "boundingBoxX1",
+      "boundingBoxX2",
+      "boundingBoxY1",
+      "boundingBoxY2",
+      "sourceType",
+      "person"
+    ],
+    "AssetFaceUpdateDto": [
+      "data"
+    ],
+    "AssetFaceUpdateItem": [
+      "personId",
+      "assetId",
+      "userId"
+    ],
+    "AssetFileResponseDto": [
+      "id",
+      "createdAt",
+      "updatedAt",
+      "type",
+      "path",
+      "isEdited",
+      "isProgressive",
+      "isTransparent"
+    ],
+    "AssetFileSearchDto": [
+      "assetId",
+      "type",
+      "isEdited",
+      "isProgressive",
+      "isTransparent"
+    ],
+    "AssetIdsDto": [
+      "assetIds"
+    ],
+    "AssetIdsResponseDto": [
+      "assetId",
+      "success",
+      "error"
+    ],
+    "AssetJobsDto": [
+      "assetIds",
+      "name"
+    ],
+    "AssetMediaCreateDto": [
+      "fileCreatedAt",
+      "fileModifiedAt",
+      "duration",
+      "filename",
+      "assetData",
+      "isFavorite",
+      "visibility",
+      "livePhotoVideoId",
+      "metadata",
+      "sidecarData"
+    ],
+    "AssetMediaOptionsDto": [
+      "size",
+      "edited"
+    ],
+    "AssetMediaResponseDto": [
+      "status",
+      "id"
+    ],
+    "AssetMetadataBulkDeleteDto": [
+      "items"
+    ],
+    "AssetMetadataBulkDeleteItemDto": [
+      "assetId",
+      "key"
+    ],
+    "AssetMetadataBulkResponseDto": [
+      "key",
+      "value",
+      "updatedAt",
+      "assetId"
+    ],
+    "AssetMetadataBulkUpsertDto": [
+      "items"
+    ],
+    "AssetMetadataBulkUpsertItemDto": [
+      "assetId",
+      "key",
+      "value"
+    ],
+    "AssetMetadataResponseDto": [
+      "key",
+      "value",
+      "updatedAt"
+    ],
+    "AssetMetadataRouteParams": [
+      "id",
+      "key"
+    ],
+    "AssetMetadataUpsertDto": [
+      "items"
+    ],
+    "AssetMetadataUpsertItemDto": [
+      "key",
+      "value"
+    ],
+    "AssetOcrResponseDto": [
+      "assetId",
+      "boxScore",
+      "id",
+      "text",
+      "textScore",
+      "x1",
+      "x2",
+      "x3",
+      "x4",
+      "y1",
+      "y2",
+      "y3",
+      "y4"
+    ],
+    "AssetResponseDto": [
+      "id",
+      "type",
+      "thumbhash",
+      "originalMimeType",
+      "localDateTime",
+      "duration",
+      "livePhotoVideoId",
+      "hasMetadata",
+      "width",
+      "height",
+      "createdAt",
+      "ownerId",
+      "owner",
+      "libraryId",
+      "originalPath",
+      "originalFileName",
+      "fileCreatedAt",
+      "fileModifiedAt",
+      "updatedAt",
+      "isFavorite",
+      "isArchived",
+      "isTrashed",
+      "isOffline",
+      "visibility",
+      "exifInfo",
+      "tags",
+      "people",
+      "checksum",
+      "stack",
+      "duplicateId",
+      "isEdited"
+    ],
+    "AssetStackResponseDto": [
+      "id",
+      "primaryAssetId",
+      "assetCount"
+    ],
+    "AssetStatsDto": [
+      "visibility",
+      "isFavorite",
+      "isTrashed"
+    ],
+    "AssetStatsResponseDto": [
+      "images",
+      "videos",
+      "total"
+    ],
+    "AuthCodeCreateDto": [
+      "codeChallenge"
+    ],
+    "AuthCodeExchangeDto": [
+      "code",
+      "codeVerifier"
+    ],
+    "AuthCodeResponseDto": [
+      "code"
+    ],
+    "AuthStatusResponseDto": [
+      "pinCode",
+      "password",
+      "isElevated",
+      "expiresAt",
+      "pinExpiresAt"
+    ],
+    "AvatarUpdate": [
+      "color"
+    ],
+    "BBoxDto": [
+      "west",
+      "south",
+      "east",
+      "north"
+    ],
+    "BoolFilter": [
+      "eq"
+    ],
+    "BulkIdResponseDto": [
+      "id",
+      "success",
+      "error",
+      "errorMessage"
+    ],
+    "BulkIdsDto": [
+      "ids"
+    ],
+    "CalendarHeatmapDto": [
+      "from",
+      "to",
+      "type"
+    ],
+    "CalendarHeatmapResponseDto": [
+      "from",
+      "to",
+      "series",
+      "totalCount"
+    ],
+    "CastResponse": [
+      "gCastEnabled"
+    ],
+    "CastUpdate": [
+      "gCastEnabled"
+    ],
+    "ChangePasswordDto": [
+      "password",
+      "newPassword",
+      "invalidateSessions"
+    ],
+    "ClusterGroupRequestCreateDto": [
+      "userId"
+    ],
+    "ClusterGroupRequestResponseDto": [
+      "id",
+      "clusterGroupId",
+      "userId",
+      "createdAt"
+    ],
+    "ConfigAppriseDto": [
+      "enabled",
+      "url",
+      "configId",
+      "username",
+      "password",
+      "timeout"
+    ],
+    "ConfigFFmpegDto": [
+      "crf",
+      "threads",
+      "preset",
+      "targetVideoCodec",
+      "acceptedVideoCodecs",
+      "targetAudioCodec",
+      "acceptedAudioCodecs",
+      "acceptedContainers",
+      "targetResolution",
+      "maxBitrate",
+      "bframes",
+      "refs",
+      "gopSize",
+      "temporalAQ",
+      "cqMode",
+      "twoPass",
+      "preferredHwDevice",
+      "transcode",
+      "accel",
+      "accelDecode",
+      "tonemap",
+      "realtime"
+    ],
+    "ConfigSmtpDto": [
+      "enabled",
+      "from",
+      "replyTo",
+      "transport"
+    ],
+    "ConfigTemplateStorageOptionDto": [
+      "yearOptions",
+      "monthOptions",
+      "weekOptions",
+      "dayOptions",
+      "hourOptions",
+      "minuteOptions",
+      "secondOptions",
+      "presetOptions"
+    ],
+    "ContributorCountResponseDto": [
+      "userId",
+      "assetCount"
+    ],
+    "CreateAlbumDto": [
+      "albumName",
+      "description",
+      "albumUsers",
+      "assetIds"
+    ],
+    "CreateLibraryDto": [
+      "ownerId",
+      "name",
+      "importPaths",
+      "exclusionPatterns"
+    ],
+    "CreateProfileImageResponseDto": [
+      "userId",
+      "profileChangedAt",
+      "profileImagePath"
+    ],
+    "CropParameters": [
+      "x",
+      "y",
+      "width",
+      "height"
+    ],
+    "DatabaseBackupDeleteDto": [
+      "backups"
+    ],
+    "DatabaseBackupDto": [
+      "filename",
+      "filesize",
+      "timezone"
+    ],
+    "DatabaseBackupListResponseDto": [
+      "backups"
+    ],
+    "DatabaseBackupUploadDto": [
+      "file"
+    ],
+    "DateFilter": [
+      "eq",
+      "ne",
+      "gt",
+      "gte",
+      "lt",
+      "lte"
+    ],
+    "DateFilterNullable": [
+      "eq",
+      "ne",
+      "gt",
+      "gte",
+      "lt",
+      "lte"
+    ],
+    "DownloadArchiveDto": [
+      "assetIds",
+      "edited",
+      "archiveName"
+    ],
+    "DownloadArchiveInfo": [
+      "size",
+      "assetIds"
+    ],
+    "DownloadInfoDto": [
+      "assetIds",
+      "albumId",
+      "userId",
+      "archiveSize"
+    ],
+    "DownloadResponse": [
+      "archiveSize",
+      "includeEmbeddedVideos"
+    ],
+    "DownloadResponseDto": [
+      "totalSize",
+      "archives"
+    ],
+    "DownloadUpdate": [
+      "archiveSize",
+      "includeEmbeddedVideos"
+    ],
+    "DuplicateResolveDto": [
+      "groups"
+    ],
+    "DuplicateResolveGroupDto": [
+      "duplicateId",
+      "keepAssetIds",
+      "trashAssetIds"
+    ],
+    "DuplicateResponseDto": [
+      "duplicateId",
+      "assets",
+      "suggestedKeepAssetIds"
+    ],
+    "EmailNotificationsResponse": [
+      "enabled",
+      "albumInvite",
+      "albumUpdate"
+    ],
+    "EmailNotificationsUpdate": [
+      "enabled",
+      "albumInvite",
+      "albumUpdate"
+    ],
+    "EmailTemplateParamDto": [
+      "name"
+    ],
+    "EnumFilterAssetType": [
+      "eq",
+      "ne",
+      "in",
+      "notIn"
+    ],
+    "EnumFilterAssetVisibility": [
+      "eq",
+      "ne",
+      "in",
+      "notIn"
+    ],
+    "EnvDto": [
+      "IMMICH_API_METRICS_PORT",
+      "IMMICH_BUILD_DATA",
+      "IMMICH_BUILD",
+      "IMMICH_BUILD_URL",
+      "IMMICH_BUILD_IMAGE",
+      "IMMICH_BUILD_IMAGE_URL",
+      "IMMICH_CONFIG_FILE",
+      "IMMICH_CONFIG_LOGGING_LEVEL",
+      "IMMICH_HELMET_FILE",
+      "IMMICH_ENV",
+      "IMMICH_HOST",
+      "IMMICH_IGNORE_MOUNT_CHECK_ERRORS",
+      "IMMICH_LOG_LEVEL",
+      "IMMICH_LOG_FORMAT",
+      "IMMICH_MEDIA_LOCATION",
+      "IMMICH_MICROSERVICES_METRICS_PORT",
+      "IMMICH_ALLOW_EXTERNAL_PLUGINS",
+      "IMMICH_PLUGINS_INSTALL_FOLDER",
+      "IMMICH_PORT",
+      "IMMICH_REPOSITORY",
+      "IMMICH_REPOSITORY_URL",
+      "IMMICH_SOURCE_REF",
+      "IMMICH_SOURCE_COMMIT",
+      "IMMICH_SOURCE_URL",
+      "IMMICH_TELEMETRY_INCLUDE",
+      "IMMICH_TELEMETRY_EXCLUDE",
+      "IMMICH_THIRD_PARTY_SOURCE_URL",
+      "IMMICH_THIRD_PARTY_BUG_FEATURE_URL",
+      "IMMICH_THIRD_PARTY_DOCUMENTATION_URL",
+      "IMMICH_THIRD_PARTY_SUPPORT_URL",
+      "IMMICH_ALLOW_SETUP",
+      "IMMICH_TRUSTED_PROXIES",
+      "IMMICH_WORKERS_INCLUDE",
+      "IMMICH_WORKERS_EXCLUDE",
+      "DB_DATABASE_NAME",
+      "DB_HOSTNAME",
+      "DB_PASSWORD",
+      "DB_PORT",
+      "DB_SKIP_MIGRATIONS",
+      "DB_SSL_MODE",
+      "DB_URL",
+      "DB_USERNAME",
+      "DB_VECTOR_EXTENSION",
+      "NO_COLOR",
+      "REDIS_HOSTNAME",
+      "REDIS_PORT",
+      "REDIS_DBINDEX",
+      "REDIS_USERNAME",
+      "REDIS_PASSWORD",
+      "REDIS_SOCKET",
+      "REDIS_URL"
+    ],
+    "ExifResponseDto": [
+      "make",
+      "model",
+      "exifImageWidth",
+      "exifImageHeight",
+      "fileSizeInByte",
+      "orientation",
+      "dateTimeOriginal",
+      "modifyDate",
+      "timeZone",
+      "lensModel",
+      "fNumber",
+      "focalLength",
+      "iso",
+      "exposureTime",
+      "latitude",
+      "longitude",
+      "city",
+      "state",
+      "country",
+      "description",
+      "projectionType",
+      "rating"
+    ],
+    "FaceDto": [
+      "id"
+    ],
+    "FilenameParamDto": [
+      "filename"
+    ],
+    "FoldersResponse": [
+      "enabled",
+      "sidebarWeb"
+    ],
+    "FoldersUpdate": [
+      "enabled",
+      "sidebarWeb"
+    ],
+    "GetAlbumsDto": [
+      "id",
+      "name",
+      "isOwned",
+      "isShared",
+      "assetId"
+    ],
+    "HlsPlaylistHeaderDto": [
+      "x-immich-hls-pos"
+    ],
+    "HlsSegmentHeaderDto": [
+      "x-immich-hls-msn"
+    ],
+    "HlsSegmentParamDto": [
+      "id",
+      "sessionId",
+      "variantIndex",
+      "filename"
+    ],
+    "HlsSessionParamDto": [
+      "id",
+      "sessionId"
+    ],
+    "HlsVariantParamDto": [
+      "id",
+      "sessionId",
+      "variantIndex"
+    ],
+    "IdFilter": [
+      "eq",
+      "ne"
+    ],
+    "IdFilterNullable": [
+      "eq",
+      "ne"
+    ],
+    "IdsFilter": [
+      "any",
+      "all",
+      "none"
+    ],
+    "IntegrityDeleteReportDto": [
+      "type"
+    ],
+    "IntegrityGetReportDto": [
+      "type",
+      "cursor",
+      "limit"
+    ],
+    "IntegrityReportDto": [
+      "type"
+    ],
+    "IntegrityReportResponseDto": [
+      "items",
+      "nextCursor"
+    ],
+    "IntegrityReportSummaryResponseDto": [
+      "checksum_mismatch",
+      "missing_file",
+      "untracked_file"
+    ],
+    "IntegrityReportTypeParamDto": [
+      "type"
+    ],
+    "JobCreateDto": [
+      "name"
+    ],
+    "JsonSchemaDto": [
+      "type",
+      "title",
+      "description",
+      "default",
+      "enum",
+      "minimum",
+      "maximum",
+      "precision",
+      "array",
+      "required",
+      "uiHint"
+    ],
+    "JsonSchemaDto.uiHint": [
+      "type",
+      "order"
+    ],
+    "JsonSchemaPropertyDto": [
+      "type",
+      "title",
+      "description",
+      "default",
+      "enum",
+      "minimum",
+      "maximum",
+      "precision",
+      "array",
+      "required",
+      "uiHint"
+    ],
+    "JsonSchemaPropertyDto.uiHint": [
+      "type",
+      "order"
+    ],
+    "LargeAssetSearchDto": [
+      "libraryId",
+      "type",
+      "isEncoded",
+      "isFavorite",
+      "isMotion",
+      "isOffline",
+      "visibility",
+      "createdBefore",
+      "createdAfter",
+      "updatedBefore",
+      "updatedAfter",
+      "trashedBefore",
+      "trashedAfter",
+      "takenBefore",
+      "takenAfter",
+      "city",
+      "state",
+      "country",
+      "make",
+      "model",
+      "lensModel",
+      "isNotInAlbum",
+      "personIds",
+      "tagIds",
+      "albumIds",
+      "rating",
+      "ocr",
+      "withDeleted",
+      "withExif",
+      "size",
+      "minFileSize"
+    ],
+    "LibraryResponseDto": [
+      "id",
+      "ownerId",
+      "name",
+      "assetCount",
+      "importPaths",
+      "exclusionPatterns",
+      "createdAt",
+      "updatedAt",
+      "refreshedAt"
+    ],
+    "LibraryStatsResponseDto": [
+      "photos",
+      "videos",
+      "total",
+      "usage"
+    ],
+    "LicenseKeyDto": [
+      "licenseKey",
+      "activationKey"
+    ],
+    "LicenseResponseDto": [
+      "licenseKey",
+      "activationKey",
+      "activatedAt"
+    ],
+    "LoginCredentialDto": [
+      "email",
+      "password"
+    ],
+    "LoginResponseDto": [
+      "accessToken",
+      "userId",
+      "userEmail",
+      "name",
+      "profileImagePath",
+      "isAdmin",
+      "shouldChangePassword",
+      "isOnboarded"
+    ],
+    "LogoutResponseDto": [
+      "successful",
+      "redirectUri"
+    ],
+    "MaintenanceAuthDto": [
+      "username"
+    ],
+    "MaintenanceDetectInstallResponseDto": [
+      "storage"
+    ],
+    "MaintenanceDetectInstallStorageFolderDto": [
+      "folder",
+      "readable",
+      "writable",
+      "files"
+    ],
+    "MaintenanceLoginDto": [
+      "token"
+    ],
+    "MaintenanceStatusResponseDto": [
+      "active",
+      "action",
+      "progress",
+      "task",
+      "error",
+      "futoBackupsJobId"
+    ],
+    "MapMarkerDto": [
+      "isArchived",
+      "isFavorite",
+      "fileCreatedAfter",
+      "fileCreatedBefore",
+      "withPartners",
+      "withSharedAlbums"
+    ],
+    "MapMarkerResponseDto": [
+      "id",
+      "lat",
+      "lon",
+      "city",
+      "state",
+      "country"
+    ],
+    "MapReverseGeocodeDto": [
+      "lat",
+      "lon"
+    ],
+    "MapReverseGeocodeResponseDto": [
+      "city",
+      "state",
+      "country"
+    ],
+    "MemoriesResponse": [
+      "enabled",
+      "duration",
+      "sidebarWeb"
+    ],
+    "MemoriesUpdate": [
+      "enabled",
+      "duration",
+      "sidebarWeb"
+    ],
+    "MemoryCreateDto": [
+      "type",
+      "data",
+      "memoryAt",
+      "assetIds",
+      "isSaved",
+      "seenAt",
+      "showAt",
+      "hideAt"
+    ],
+    "MemoryDataDto": [
+      "year",
+      "personId",
+      "personName"
+    ],
+    "MemoryResponseDto": [
+      "id",
+      "createdAt",
+      "updatedAt",
+      "deletedAt",
+      "memoryAt",
+      "seenAt",
+      "showAt",
+      "hideAt",
+      "ownerId",
+      "type",
+      "data",
+      "isSaved",
+      "assets"
+    ],
+    "MemorySearchDto": [
+      "id",
+      "type",
+      "for",
+      "isTrashed",
+      "isSaved",
+      "isUpcoming",
+      "size",
+      "page",
+      "order"
+    ],
+    "MemoryStatisticsResponseDto": [
+      "total"
+    ],
+    "MemoryUpdateDto": [
+      "isSaved",
+      "seenAt",
+      "memoryAt"
+    ],
+    "MergePersonDto": [
+      "ids"
+    ],
+    "MetadataSearchDto": [
+      "libraryId",
+      "type",
+      "isEncoded",
+      "isFavorite",
+      "isMotion",
+      "isOffline",
+      "visibility",
+      "createdBefore",
+      "createdAfter",
+      "updatedBefore",
+      "updatedAfter",
+      "trashedBefore",
+      "trashedAfter",
+      "takenBefore",
+      "takenAfter",
+      "city",
+      "state",
+      "country",
+      "make",
+      "model",
+      "lensModel",
+      "isNotInAlbum",
+      "personIds",
+      "tagIds",
+      "albumIds",
+      "rating",
+      "ocr",
+      "withDeleted",
+      "withExif",
+      "size",
+      "withStacked",
+      "withPeople",
+      "filter",
+      "id",
+      "description",
+      "checksum",
+      "originalFileName",
+      "originalPath",
+      "previewPath",
+      "thumbnailPath",
+      "encodedVideoPath",
+      "order",
+      "page",
+      "orderBy",
+      "cursor"
+    ],
+    "MirrorParameters": [
+      "axis"
+    ],
+    "NotificationCreateDto": [
+      "level",
+      "type",
+      "title",
+      "description",
+      "data",
+      "readAt",
+      "userId"
+    ],
+    "NotificationDeleteAllDto": [
+      "ids"
+    ],
+    "NotificationDto": [
+      "id",
+      "createdAt",
+      "level",
+      "type",
+      "title",
+      "description",
+      "data",
+      "readAt"
+    ],
+    "NotificationSearchDto": [
+      "id",
+      "level",
+      "type",
+      "unread"
+    ],
+    "NotificationUpdateAllDto": [
+      "ids",
+      "readAt"
+    ],
+    "NotificationUpdateDto": [
+      "readAt"
+    ],
+    "NumberFilter": [
+      "eq",
+      "ne",
+      "lt",
+      "lte",
+      "gt",
+      "gte",
+      "in",
+      "notIn"
+    ],
+    "NumberFilterNullable": [
+      "eq",
+      "ne",
+      "lt",
+      "lte",
+      "gt",
+      "gte",
+      "in",
+      "notIn"
+    ],
+    "OAuthAuthorizeResponseDto": [
+      "url"
+    ],
+    "OAuthBackchannelLogoutDto": [
+      "logout_token"
+    ],
+    "OAuthCallbackDto": [
+      "url",
+      "state",
+      "codeVerifier"
+    ],
+    "OAuthConfigDto": [
+      "redirectUri",
+      "state",
+      "codeChallenge"
+    ],
+    "OnboardingDto": [
+      "isOnboarded"
+    ],
+    "OnboardingResponseDto": [
+      "isOnboarded"
+    ],
+    "PartnerCreateDto": [
+      "sharedWithId"
+    ],
+    "PartnerResponseDto": [
+      "id",
+      "name",
+      "email",
+      "profileImagePath",
+      "avatarColor",
+      "profileChangedAt",
+      "inTimeline"
+    ],
+    "PartnerSearchDto": [
+      "direction"
+    ],
+    "PartnerUpdateDto": [
+      "inTimeline"
+    ],
+    "PasskeyAuthenticationFinishDto": [
+      "response"
+    ],
+    "PasskeyAuthenticationFinishDto.response": [
+      "id",
+      "response"
+    ],
+    "PasskeyAuthenticationFinishDto.response.response": [
+      "userHandle"
+    ],
+    "PasskeyRegistrationFinishDto": [
+      "name",
+      "response"
+    ],
+    "PasskeyResponseDto": [
+      "id",
+      "name",
+      "createdAt",
+      "updatedAt",
+      "usedAt"
+    ],
+    "PasskeySearchDto": [
+      "id"
+    ],
+    "PasskeyUpdateDto": [
+      "name"
+    ],
+    "PeopleDeleteDto": [
+      "ids",
+      "userId"
+    ],
+    "PeopleResponse": [
+      "enabled",
+      "sidebarWeb",
+      "minimumFaces",
+      "updateStrategy"
+    ],
+    "PeopleResponseDto": [
+      "total",
+      "hidden",
+      "people",
+      "hasNextPage"
+    ],
+    "PeopleUpdate": [
+      "enabled",
+      "sidebarWeb",
+      "minimumFaces",
+      "updateStrategy"
+    ],
+    "PeopleUpdateDto": [
+      "people"
+    ],
+    "PeopleUpdateItem": [
+      "name",
+      "birthDate",
+      "isHidden",
+      "isFavorite",
+      "color",
+      "featureFaceAssetId",
+      "userId",
+      "id"
+    ],
+    "PeopleUserResponseDto": [
+      "id",
+      "name",
+      "email",
+      "profileImagePath",
+      "avatarColor",
+      "profileChangedAt",
+      "role"
+    ],
+    "PeopleUsersUpsertDto": [
+      "personIds",
+      "type",
+      "sharedWithIds",
+      "role"
+    ],
+    "PersonCreateDto": [
+      "name",
+      "birthDate",
+      "isHidden",
+      "isFavorite",
+      "color"
+    ],
+    "PersonDeleteDto": [
+      "userId"
+    ],
+    "PersonOtherResponseDto": [
+      "sharedById",
+      "name",
+      "birthDate",
+      "role"
+    ],
+    "PersonResponseDto": [
+      "id",
+      "name",
+      "birthDate",
+      "thumbnailPath",
+      "isHidden",
+      "updatedAt",
+      "isFavorite",
+      "color",
+      "otherPeople",
+      "sharedBy",
+      "sharedWith"
+    ],
+    "PersonSearchDto": [
+      "withHidden",
+      "closestPersonId",
+      "closestAssetId",
+      "page",
+      "size",
+      "sharedById",
+      "sharedWithId",
+      "isFavorite",
+      "isHidden",
+      "name"
+    ],
+    "PersonStatisticsResponseDto": [
+      "assets"
+    ],
+    "PersonUpdateDto": [
+      "name",
+      "birthDate",
+      "isHidden",
+      "isFavorite",
+      "color",
+      "featureFaceAssetId",
+      "userId"
+    ],
+    "PersonUsersSearchDto": [
+      "personId",
+      "direction",
+      "sharedById",
+      "sharedWithId",
+      "role"
+    ],
+    "PinCodeChangeDto": [
+      "pinCode",
+      "password",
+      "newPinCode"
+    ],
+    "PinCodeResetDto": [
+      "pinCode",
+      "password"
+    ],
+    "PinCodeSetupDto": [
+      "pinCode"
+    ],
+    "PlacesResponseDto": [
+      "name",
+      "latitude",
+      "longitude",
+      "admin1name",
+      "admin2name"
+    ],
+    "PluginManifestDto": [
+      "name",
+      "version",
+      "title",
+      "description",
+      "wasmPath",
+      "author",
+      "methods",
+      "templates"
+    ],
+    "PluginManifestMethodDto": [
+      "name",
+      "title",
+      "description",
+      "types",
+      "hostFunctions",
+      "allowedHosts",
+      "schema",
+      "uiHints"
+    ],
+    "PluginManifestTemplateDto": [
+      "name",
+      "title",
+      "description",
+      "trigger",
+      "steps",
+      "uiHints"
+    ],
+    "PluginManifestTemplateStepDto": [
+      "method",
+      "config",
+      "enabled"
+    ],
+    "PluginMethodResponseDto": [
+      "key",
+      "name",
+      "title",
+      "description",
+      "types",
+      "uiHints",
+      "schema",
+      "hostFunctions"
+    ],
+    "PluginMethodResponseDto.schema": [],
+    "PluginMethodSearchDto": [
+      "id",
+      "enabled",
+      "name",
+      "title",
+      "description",
+      "type",
+      "trigger",
+      "pluginName",
+      "pluginVersion"
+    ],
+    "PluginResponseDto": [
+      "id",
+      "name",
+      "title",
+      "description",
+      "author",
+      "version",
+      "createdAt",
+      "updatedAt",
+      "methods"
+    ],
+    "PluginSearchDto": [
+      "id",
+      "enabled",
+      "name",
+      "version",
+      "title",
+      "description"
+    ],
+    "PluginTemplateResponseDto": [
+      "key",
+      "title",
+      "description",
+      "trigger",
+      "steps",
+      "uiHints"
+    ],
+    "PluginTemplateStepResponseDto": [
+      "method",
+      "config",
+      "enabled"
+    ],
+    "PurchaseResponse": [
+      "showSupportBadge",
+      "hideBuyButtonUntil"
+    ],
+    "PurchaseUpdate": [
+      "showSupportBadge",
+      "hideBuyButtonUntil"
+    ],
+    "QueueCommandDto": [
+      "command",
+      "force"
+    ],
+    "QueueDeleteDto": [
+      "failed"
+    ],
+    "QueueJobResponseDto": [
+      "id",
+      "name",
+      "data",
+      "timestamp"
+    ],
+    "QueueJobSearchDto": [
+      "status"
+    ],
+    "QueueNameParamDto": [
+      "name"
+    ],
+    "QueueResponseDto": [
+      "name",
+      "isPaused",
+      "statistics"
+    ],
+    "QueueResponseLegacyDto": [
+      "queueStatus",
+      "jobCounts"
+    ],
+    "QueueStatisticsDto": [
+      "active",
+      "completed",
+      "failed",
+      "delayed",
+      "waiting",
+      "paused"
+    ],
+    "QueueStatusLegacyDto": [
+      "isActive",
+      "isPaused"
+    ],
+    "QueueUpdateDto": [
+      "isPaused"
+    ],
+    "QueuesResponseLegacyDto": [
+      "thumbnailGeneration",
+      "metadataExtraction",
+      "videoConversion",
+      "smartSearch",
+      "storageTemplateMigration",
+      "migration",
+      "backgroundTask",
+      "search",
+      "duplicateDetection",
+      "faceDetection",
+      "facialRecognition",
+      "sidecar",
+      "library",
+      "notifications",
+      "backupDatabase",
+      "ocr",
+      "workflow",
+      "editor",
+      "integrityCheck"
+    ],
+    "RandomSearchDto": [
+      "libraryId",
+      "type",
+      "isEncoded",
+      "isFavorite",
+      "isMotion",
+      "isOffline",
+      "visibility",
+      "createdBefore",
+      "createdAfter",
+      "updatedBefore",
+      "updatedAfter",
+      "trashedBefore",
+      "trashedAfter",
+      "takenBefore",
+      "takenAfter",
+      "city",
+      "state",
+      "country",
+      "make",
+      "model",
+      "lensModel",
+      "isNotInAlbum",
+      "personIds",
+      "tagIds",
+      "albumIds",
+      "rating",
+      "ocr",
+      "withDeleted",
+      "withExif",
+      "size",
+      "withStacked",
+      "withPeople",
+      "filter"
+    ],
+    "RatingsResponse": [
+      "enabled"
+    ],
+    "RatingsUpdate": [
+      "enabled"
+    ],
+    "RecentlyAddedResponse": [
+      "sidebarWeb"
+    ],
+    "RecentlyAddedUpdate": [
+      "sidebarWeb"
+    ],
+    "ReleaseEventV1": [
+      "isAvailable",
+      "checkedAt",
+      "serverVersion",
+      "releaseVersion",
+      "type"
+    ],
+    "ResumeUploadDto": [
+      "upload-length",
+      "upload-offset",
+      "upload-complete"
+    ],
+    "ReverseGeocodingStateResponseDto": [
+      "lastUpdate",
+      "lastImportFileName"
+    ],
+    "RotateParameters": [
+      "angle"
+    ],
+    "SanitizedAssetResponseDto": [
+      "id",
+      "type",
+      "thumbhash",
+      "originalMimeType",
+      "localDateTime",
+      "duration",
+      "livePhotoVideoId",
+      "hasMetadata",
+      "width",
+      "height"
+    ],
+    "SearchAssetResponseDto": [
+      "count",
+      "items",
+      "nextPage",
+      "nextCursor"
+    ],
+    "SearchExploreItem": [
+      "value",
+      "data"
+    ],
+    "SearchExploreResponseDto": [
+      "fieldName",
+      "items"
+    ],
+    "SearchFilter": [
+      "id",
+      "libraryId",
+      "type",
+      "visibility",
+      "isFavorite",
+      "isMotion",
+      "isOffline",
+      "isEncoded",
+      "hasAlbums",
+      "hasPeople",
+      "hasTags",
+      "city",
+      "state",
+      "country",
+      "make",
+      "model",
+      "lensModel",
+      "description",
+      "originalFileName",
+      "originalPath",
+      "ocr",
+      "rating",
+      "fileSizeInBytes",
+      "takenAt",
+      "createdAt",
+      "updatedAt",
+      "trashedAt",
+      "personIds",
+      "tagIds",
+      "albumIds",
+      "checksum",
+      "encodedVideoPath",
+      "or"
+    ],
+    "SearchFilterBranch": [
+      "id",
+      "libraryId",
+      "type",
+      "visibility",
+      "isFavorite",
+      "isMotion",
+      "isOffline",
+      "isEncoded",
+      "hasAlbums",
+      "hasPeople",
+      "hasTags",
+      "city",
+      "state",
+      "country",
+      "make",
+      "model",
+      "lensModel",
+      "description",
+      "originalFileName",
+      "originalPath",
+      "ocr",
+      "rating",
+      "fileSizeInBytes",
+      "takenAt",
+      "createdAt",
+      "updatedAt",
+      "trashedAt",
+      "personIds",
+      "tagIds",
+      "albumIds",
+      "checksum",
+      "encodedVideoPath"
+    ],
+    "SearchOrder": [
+      "field",
+      "direction"
+    ],
+    "SearchPeopleDto": [
+      "name",
+      "withHidden"
+    ],
+    "SearchPlacesDto": [
+      "name"
+    ],
+    "SearchResponseDto": [
+      "assets"
+    ],
+    "SearchStatisticsResponseDto": [
+      "total"
+    ],
+    "SearchSuggestionRequestDto": [
+      "type",
+      "country",
+      "state",
+      "make",
+      "model",
+      "lensModel",
+      "includeNull"
+    ],
+    "ServerAboutResponseDto": [
+      "version",
+      "versionUrl",
+      "repository",
+      "repositoryUrl",
+      "sourceRef",
+      "sourceCommit",
+      "sourceUrl",
+      "build",
+      "buildUrl",
+      "buildImage",
+      "buildImageUrl",
+      "nodejs",
+      "ffmpeg",
+      "imagemagick",
+      "libvips",
+      "exiftool",
+      "licensed",
+      "thirdPartySourceUrl",
+      "thirdPartyBugFeatureUrl",
+      "thirdPartyDocumentationUrl",
+      "thirdPartySupportUrl"
+    ],
+    "ServerApkLinksDto": [
+      "arm64v8a",
+      "armeabiv7a",
+      "universal",
+      "x86_64"
+    ],
+    "ServerConfigDto": [
+      "oauthButtonText",
+      "oauthAccountManagementUrl",
+      "loginPageMessage",
+      "trashDays",
+      "userDeleteDelay",
+      "isInitialized",
+      "isOnboarded",
+      "externalDomain",
+      "publicUsers",
+      "mapDarkStyleUrl",
+      "mapLightStyleUrl",
+      "maintenanceMode",
+      "minFaces"
+    ],
+    "ServerFeaturesDto": [
+      "smartSearch",
+      "duplicateDetection",
+      "configFile",
+      "facialRecognition",
+      "map",
+      "trash",
+      "reverseGeocoding",
+      "importFaces",
+      "oauth",
+      "oauthAutoLaunch",
+      "passwordLogin",
+      "sidecar",
+      "search",
+      "email",
+      "ocr",
+      "realtimeTranscoding"
+    ],
+    "ServerMediaTypesResponseDto": [
+      "video",
+      "image",
+      "sidecar"
+    ],
+    "ServerPingResponse": [
+      "res"
+    ],
+    "ServerStatsResponseDto": [
+      "photos",
+      "videos",
+      "usage",
+      "usagePhotos",
+      "usageVideos",
+      "usageByUser"
+    ],
+    "ServerStorageResponseDto": [
+      "diskSize",
+      "diskUse",
+      "diskAvailable",
+      "diskSizeRaw",
+      "diskUseRaw",
+      "diskAvailableRaw",
+      "diskUsagePercentage"
+    ],
+    "ServerVersionHistoryResponseDto": [
+      "id",
+      "createdAt",
+      "version"
+    ],
+    "ServerVersionResponseDto": [
+      "major",
+      "minor",
+      "patch",
+      "prerelease",
+      "featureLevel"
+    ],
+    "SessionCreateDto": [
+      "duration",
+      "deviceType",
+      "deviceOS"
+    ],
+    "SessionCreateResponseDto": [
+      "id",
+      "createdAt",
+      "updatedAt",
+      "expiresAt",
+      "current",
+      "deviceType",
+      "deviceOS",
+      "appVersion",
+      "isPendingSyncReset",
+      "token"
+    ],
+    "SessionResponseDto": [
+      "id",
+      "createdAt",
+      "updatedAt",
+      "expiresAt",
+      "current",
+      "deviceType",
+      "deviceOS",
+      "appVersion",
+      "isPendingSyncReset"
+    ],
+    "SessionUnlockDto": [
+      "pinCode",
+      "password"
+    ],
+    "SessionUpdateDto": [
+      "isPendingSyncReset"
+    ],
+    "SetMaintenanceModeDto": [
+      "action",
+      "restoreBackupFilename",
+      "rollbackRepositoryId",
+      "rollbackSnapshotId"
+    ],
+    "SharedLinkCreateDto": [
+      "type",
+      "assetIds",
+      "albumId",
+      "description",
+      "password",
+      "slug",
+      "expiresAt",
+      "allowUpload",
+      "allowDownload",
+      "showMetadata"
+    ],
+    "SharedLinkEditDto": [
+      "description",
+      "password",
+      "slug",
+      "expiresAt",
+      "allowUpload",
+      "allowDownload",
+      "showMetadata"
+    ],
+    "SharedLinkLoginDto": [
+      "password"
+    ],
+    "SharedLinkResponseDto": [
+      "id",
+      "description",
+      "password",
+      "userId",
+      "key",
+      "type",
+      "createdAt",
+      "expiresAt",
+      "assets",
+      "album",
+      "allowUpload",
+      "allowDownload",
+      "showMetadata",
+      "slug"
+    ],
+    "SharedLinkSearchDto": [
+      "albumId",
+      "id"
+    ],
+    "SharedLinksResponse": [
+      "enabled",
+      "sidebarWeb"
+    ],
+    "SharedLinksUpdate": [
+      "enabled",
+      "sidebarWeb"
+    ],
+    "SignUpDto": [
+      "email",
+      "password",
+      "name"
+    ],
+    "SmartSearchDto": [
+      "libraryId",
+      "type",
+      "isEncoded",
+      "isFavorite",
+      "isMotion",
+      "isOffline",
+      "visibility",
+      "createdBefore",
+      "createdAfter",
+      "updatedBefore",
+      "updatedAfter",
+      "trashedBefore",
+      "trashedAfter",
+      "takenBefore",
+      "takenAfter",
+      "city",
+      "state",
+      "country",
+      "make",
+      "model",
+      "lensModel",
+      "isNotInAlbum",
+      "personIds",
+      "tagIds",
+      "albumIds",
+      "rating",
+      "ocr",
+      "withDeleted",
+      "withExif",
+      "size",
+      "query",
+      "queryAssetId",
+      "language",
+      "page",
+      "filter",
+      "cursor"
+    ],
+    "StackCreateDto": [
+      "assetIds"
+    ],
+    "StackResponseDto": [
+      "id",
+      "primaryAssetId",
+      "assets"
+    ],
+    "StackSearchDto": [
+      "primaryAssetId"
+    ],
+    "StackUpdateDto": [
+      "primaryAssetId"
+    ],
+    "StartUploadDto": [
+      "upload-draft-interop-version",
+      "x-immich-asset-data",
+      "repr-digest",
+      "upload-length",
+      "upload-complete"
+    ],
+    "StatisticsSearchDto": [
+      "libraryId",
+      "type",
+      "isEncoded",
+      "isFavorite",
+      "isMotion",
+      "isOffline",
+      "visibility",
+      "createdBefore",
+      "createdAfter",
+      "updatedBefore",
+      "updatedAfter",
+      "trashedBefore",
+      "trashedAfter",
+      "takenBefore",
+      "takenAfter",
+      "city",
+      "state",
+      "country",
+      "make",
+      "model",
+      "lensModel",
+      "isNotInAlbum",
+      "personIds",
+      "tagIds",
+      "albumIds",
+      "rating",
+      "ocr",
+      "description",
+      "filter"
+    ],
+    "StorageTemplateOptionsResponseDto": [
+      "yearOptions",
+      "monthOptions",
+      "weekOptions",
+      "dayOptions",
+      "hourOptions",
+      "minuteOptions",
+      "secondOptions",
+      "presets"
+    ],
+    "StorageTemplatePresetDto": [
+      "template",
+      "preview"
+    ],
+    "StorageTemplatePreviewDto": [
+      "template"
+    ],
+    "StorageTemplatePreviewResponseDto": [
+      "preview"
+    ],
+    "StringFilter": [
+      "eq",
+      "ne",
+      "in",
+      "notIn"
+    ],
+    "StringFilterNullable": [
+      "eq",
+      "ne",
+      "in",
+      "notIn"
+    ],
+    "StringPatternFilter": [
+      "eq",
+      "ne",
+      "in",
+      "notIn",
+      "like",
+      "notLike",
+      "startsWith",
+      "endsWith"
+    ],
+    "StringSimilarityFilter": [
+      "matches"
+    ],
+    "SyncAckDeleteDto": [
+      "types"
+    ],
+    "SyncAckDto": [
+      "type",
+      "ack"
+    ],
+    "SyncAckSetDto": [
+      "acks"
+    ],
+    "SyncAckV1": [],
+    "SyncAlbumDeleteV1": [
+      "albumId"
+    ],
+    "SyncAlbumToAssetDeleteV1": [
+      "albumId",
+      "assetId"
+    ],
+    "SyncAlbumToAssetV1": [
+      "albumId",
+      "assetId"
+    ],
+    "SyncAlbumUserDeleteV1": [
+      "albumId",
+      "userId"
+    ],
+    "SyncAlbumUserV1": [
+      "albumId",
+      "userId",
+      "role"
+    ],
+    "SyncAlbumV1": [
+      "id",
+      "ownerId",
+      "name",
+      "description",
+      "createdAt",
+      "updatedAt",
+      "thumbnailAssetId",
+      "isActivityEnabled",
+      "order"
+    ],
+    "SyncAlbumV2": [
+      "id",
+      "name",
+      "description",
+      "createdAt",
+      "updatedAt",
+      "thumbnailAssetId",
+      "isActivityEnabled",
+      "order"
+    ],
+    "SyncAlbumV3": [
+      "id",
+      "name",
+      "description",
+      "createdAt",
+      "updatedAt",
+      "thumbnailAssetId",
+      "isActivityEnabled",
+      "order",
+      "isPinned"
+    ],
+    "SyncAssetDeleteV1": [
+      "assetId"
+    ],
+    "SyncAssetEditDeleteV1": [
+      "editId"
+    ],
+    "SyncAssetEditV1": [
+      "id",
+      "assetId",
+      "action",
+      "parameters",
+      "sequence"
+    ],
+    "SyncAssetExifV1": [
+      "assetId",
+      "description",
+      "exifImageWidth",
+      "exifImageHeight",
+      "fileSizeInByte",
+      "orientation",
+      "dateTimeOriginal",
+      "modifyDate",
+      "timeZone",
+      "latitude",
+      "longitude",
+      "projectionType",
+      "city",
+      "state",
+      "country",
+      "make",
+      "model",
+      "lensModel",
+      "fNumber",
+      "focalLength",
+      "iso",
+      "exposureTime",
+      "profileDescription",
+      "rating",
+      "fps"
+    ],
+    "SyncAssetFaceDeleteV1": [
+      "assetFaceId"
+    ],
+    "SyncAssetFaceV1": [
+      "id",
+      "assetId",
+      "personId",
+      "imageWidth",
+      "imageHeight",
+      "boundingBoxX1",
+      "boundingBoxY1",
+      "boundingBoxX2",
+      "boundingBoxY2",
+      "sourceType"
+    ],
+    "SyncAssetFaceV3": [
+      "id",
+      "assetId",
+      "personId",
+      "imageWidth",
+      "imageHeight",
+      "boundingBoxX1",
+      "boundingBoxY1",
+      "boundingBoxX2",
+      "boundingBoxY2",
+      "sourceType",
+      "deletedAt",
+      "isVisible"
+    ],
+    "SyncAssetMetadataDeleteV1": [
+      "assetId",
+      "key"
+    ],
+    "SyncAssetMetadataV1": [
+      "assetId",
+      "key",
+      "value"
+    ],
+    "SyncAssetOcrDeleteV1": [
+      "id",
+      "assetId",
+      "deletedAt"
+    ],
+    "SyncAssetOcrV1": [
+      "id",
+      "assetId",
+      "x1",
+      "y1",
+      "x2",
+      "y2",
+      "x3",
+      "y3",
+      "x4",
+      "y4",
+      "boxScore",
+      "textScore",
+      "text",
+      "isVisible"
+    ],
+    "SyncAssetV1": [
+      "id",
+      "ownerId",
+      "originalFileName",
+      "thumbhash",
+      "checksum",
+      "fileCreatedAt",
+      "fileModifiedAt",
+      "createdAt",
+      "localDateTime",
+      "duration",
+      "type",
+      "deletedAt",
+      "isFavorite",
+      "visibility",
+      "livePhotoVideoId",
+      "stackId",
+      "libraryId",
+      "width",
+      "height",
+      "isEdited"
+    ],
+    "SyncAssetV2": [
+      "id",
+      "ownerId",
+      "originalFileName",
+      "thumbhash",
+      "checksum",
+      "fileCreatedAt",
+      "fileModifiedAt",
+      "createdAt",
+      "localDateTime",
+      "duration",
+      "type",
+      "deletedAt",
+      "isFavorite",
+      "visibility",
+      "livePhotoVideoId",
+      "stackId",
+      "libraryId",
+      "width",
+      "height",
+      "isEdited"
+    ],
+    "SyncAuthUserV1": [
+      "id",
+      "name",
+      "email",
+      "avatarColor",
+      "deletedAt",
+      "hasProfileImage",
+      "profileChangedAt",
+      "isAdmin",
+      "pinCode",
+      "oauthId",
+      "storageLabel",
+      "quotaSizeInBytes",
+      "quotaUsageInBytes"
+    ],
+    "SyncAuthUserV2": [
+      "id",
+      "name",
+      "email",
+      "avatarColor",
+      "deletedAt",
+      "hasProfileImage",
+      "profileChangedAt",
+      "isAdmin",
+      "pinCode",
+      "oauthId",
+      "storageLabel",
+      "quotaSizeInBytes",
+      "quotaUsageInBytes"
+    ],
+    "SyncCompleteV1": [],
+    "SyncMemoryAssetDeleteV1": [
+      "memoryId",
+      "assetId"
+    ],
+    "SyncMemoryAssetV1": [
+      "memoryId",
+      "assetId"
+    ],
+    "SyncMemoryDeleteV1": [
+      "memoryId"
+    ],
+    "SyncMemoryV1": [
+      "id",
+      "createdAt",
+      "updatedAt",
+      "deletedAt",
+      "ownerId",
+      "type",
+      "data",
+      "isSaved",
+      "memoryAt",
+      "seenAt",
+      "showAt",
+      "hideAt"
+    ],
+    "SyncMemoryV2": [
+      "id",
+      "createdAt",
+      "updatedAt",
+      "deletedAt",
+      "ownerId",
+      "type",
+      "data",
+      "isSaved",
+      "memoryAt",
+      "seenAt",
+      "showAt",
+      "hideAt"
+    ],
+    "SyncPartnerDeleteV1": [
+      "sharedById",
+      "sharedWithId"
+    ],
+    "SyncPartnerV1": [
+      "sharedById",
+      "sharedWithId",
+      "inTimeline"
+    ],
+    "SyncPendingResetV1": [
+      "type"
+    ],
+    "SyncPersonDeleteV1": [
+      "personId"
+    ],
+    "SyncPersonV1": [
+      "id",
+      "createdAt",
+      "updatedAt",
+      "ownerId",
+      "name",
+      "birthDate",
+      "isHidden",
+      "isFavorite",
+      "color",
+      "faceAssetId"
+    ],
+    "SyncResetV1": [],
+    "SyncStackDeleteV1": [
+      "stackId"
+    ],
+    "SyncStackV1": [
+      "id",
+      "createdAt",
+      "updatedAt",
+      "primaryAssetId",
+      "ownerId"
+    ],
+    "SyncStreamDto": [
+      "types",
+      "reset"
+    ],
+    "SyncUserDeleteV1": [
+      "userId"
+    ],
+    "SyncUserMetadataDeleteV1": [
+      "userId",
+      "key"
+    ],
+    "SyncUserMetadataV1": [
+      "userId",
+      "key",
+      "value"
+    ],
+    "SyncUserV1": [
+      "id",
+      "name",
+      "email",
+      "avatarColor",
+      "deletedAt",
+      "hasProfileImage",
+      "profileChangedAt"
+    ],
+    "SystemConfigTemplateStorageOptionDto": [
+      "yearOptions",
+      "monthOptions",
+      "weekOptions",
+      "dayOptions",
+      "hourOptions",
+      "minuteOptions",
+      "secondOptions",
+      "presetOptions"
+    ],
+    "TagBulkAssetsDto": [
+      "tagIds",
+      "assetIds"
+    ],
+    "TagBulkAssetsResponseDto": [
+      "count"
+    ],
+    "TagCreateDto": [
+      "name",
+      "parentId",
+      "color"
+    ],
+    "TagResponseDto": [
+      "id",
+      "parentId",
+      "name",
+      "value",
+      "createdAt",
+      "updatedAt",
+      "color"
+    ],
+    "TagUpdateDto": [
+      "name",
+      "color"
+    ],
+    "TagUpsertDto": [
+      "tags"
+    ],
+    "TagsForAssetsDto": [
+      "assetIds"
+    ],
+    "TagsForAssetsResponseDto": [
+      "tagId",
+      "assetIds"
+    ],
+    "TagsResponse": [
+      "enabled",
+      "sidebarWeb"
+    ],
+    "TagsUpdate": [
+      "enabled",
+      "sidebarWeb"
+    ],
+    "TemplateDto": [
+      "template"
+    ],
+    "TemplateResponseDto": [
+      "name",
+      "html"
+    ],
+    "TestEmailResponseDto": [
+      "messageId"
+    ],
+    "TimeBucketAssetDto": [
+      "userId",
+      "albumId",
+      "personId",
+      "tagId",
+      "isFavorite",
+      "isTrashed",
+      "withStacked",
+      "withPartners",
+      "order",
+      "orderBy",
+      "visibility",
+      "withCoordinates",
+      "hasCoordinates",
+      "key",
+      "slug",
+      "bbox",
+      "timeBucket"
+    ],
+    "TimeBucketAssetResponseDto": [
+      "id",
+      "ownerId",
+      "ratio",
+      "isFavorite",
+      "visibility",
+      "isTrashed",
+      "isImage",
+      "thumbhash",
+      "createdAt",
+      "fileCreatedAt",
+      "localOffsetHours",
+      "duration",
+      "stack",
+      "projectionType",
+      "livePhotoVideoId",
+      "city",
+      "country",
+      "latitude",
+      "longitude"
+    ],
+    "TimeBucketDto": [
+      "userId",
+      "albumId",
+      "personId",
+      "tagId",
+      "isFavorite",
+      "isTrashed",
+      "withStacked",
+      "withPartners",
+      "order",
+      "orderBy",
+      "visibility",
+      "withCoordinates",
+      "hasCoordinates",
+      "key",
+      "slug",
+      "bbox"
+    ],
+    "TimeBucketsResponseDto": [
+      "timeBucket",
+      "count"
+    ],
+    "TrashResponseDto": [
+      "count"
+    ],
+    "UUIDAssetIDParamDto": [
+      "id",
+      "assetId"
+    ],
+    "UUIDParamDto": [
+      "id"
+    ],
+    "UUIDv7ParamDto": [
+      "id"
+    ],
+    "UpdateAlbumDto": [
+      "albumName",
+      "description",
+      "albumThumbnailAssetId",
+      "isActivityEnabled",
+      "isPinned",
+      "order"
+    ],
+    "UpdateAlbumUserDto": [
+      "role"
+    ],
+    "UpdateAssetDto": [
+      "isFavorite",
+      "visibility",
+      "dateTimeOriginal",
+      "latitude",
+      "longitude",
+      "rating",
+      "description",
+      "livePhotoVideoId"
+    ],
+    "UpdateLibraryDto": [
+      "name",
+      "importPaths",
+      "exclusionPatterns"
+    ],
+    "UsageByUserDto": [
+      "userId",
+      "userName",
+      "photos",
+      "videos",
+      "usage",
+      "usagePhotos",
+      "usageVideos",
+      "quotaSizeInBytes"
+    ],
+    "UserAdminCreateDto": [
+      "email",
+      "password",
+      "name",
+      "avatarColor",
+      "pinCode",
+      "storageLabel",
+      "quotaSizeInBytes",
+      "shouldChangePassword",
+      "notify",
+      "isAdmin"
+    ],
+    "UserAdminDeleteDto": [
+      "force"
+    ],
+    "UserAdminResponseDto": [
+      "id",
+      "name",
+      "email",
+      "profileImagePath",
+      "avatarColor",
+      "profileChangedAt",
+      "clusterGroupId",
+      "storageLabel",
+      "shouldChangePassword",
+      "isAdmin",
+      "createdAt",
+      "deletedAt",
+      "updatedAt",
+      "oauthId",
+      "quotaSizeInBytes",
+      "quotaUsageInBytes",
+      "status",
+      "license"
+    ],
+    "UserAdminSearchDto": [
+      "withDeleted",
+      "id"
+    ],
+    "UserAdminUpdateDto": [
+      "email",
+      "password",
+      "pinCode",
+      "name",
+      "avatarColor",
+      "storageLabel",
+      "shouldChangePassword",
+      "quotaSizeInBytes",
+      "isAdmin"
+    ],
+    "UserLicense": [
+      "licenseKey",
+      "activationKey",
+      "activatedAt"
+    ],
+    "UserPreferencesResponseDto": [
+      "albums",
+      "folders",
+      "memories",
+      "people",
+      "ratings",
+      "sharedLinks",
+      "tags",
+      "emailNotifications",
+      "appriseNotifications",
+      "download",
+      "purchase",
+      "cast",
+      "recentlyAdded"
+    ],
+    "UserPreferencesUpdateDto": [
+      "albums",
+      "avatar",
+      "cast",
+      "download",
+      "emailNotifications",
+      "appriseNotifications",
+      "folders",
+      "memories",
+      "people",
+      "purchase",
+      "ratings",
+      "sharedLinks",
+      "tags",
+      "recentlyAdded"
+    ],
+    "UserResponseDto": [
+      "id",
+      "name",
+      "email",
+      "profileImagePath",
+      "avatarColor",
+      "profileChangedAt"
+    ],
+    "UserUpdateMeDto": [
+      "email",
+      "name",
+      "avatarColor"
+    ],
+    "ValidateAccessTokenResponseDto": [
+      "authStatus"
+    ],
+    "ValidateLibraryDto": [
+      "importPaths",
+      "exclusionPatterns"
+    ],
+    "ValidateLibraryImportPathResponseDto": [
+      "importPath",
+      "isValid",
+      "message"
+    ],
+    "ValidateLibraryResponseDto": [
+      "importPaths"
+    ],
+    "ValidationErrorResponseDto": [
+      "message",
+      "errors"
+    ],
+    "ValidationIssueDto": [
+      "code",
+      "path",
+      "message",
+      "minimum",
+      "maximum",
+      "inclusive",
+      "exact",
+      "format"
+    ],
+    "VersionCheckStateResponseDto": [
+      "checkedAt",
+      "releaseVersion"
+    ],
+    "WorkflowCreateDto": [
+      "trigger",
+      "name",
+      "description",
+      "enabled",
+      "logging",
+      "steps"
+    ],
+    "WorkflowGetLogsDto": [
+      "result",
+      "before",
+      "limit"
+    ],
+    "WorkflowLogEntryDto": [
+      "id",
+      "at",
+      "result",
+      "triggerDataId",
+      "lastStep"
+    ],
+    "WorkflowLogEntryDto.lastStep": [
+      "method",
+      "index"
+    ],
+    "WorkflowResponseDto": [
+      "id",
+      "trigger",
+      "name",
+      "description",
+      "createdAt",
+      "updatedAt",
+      "enabled",
+      "logging",
+      "steps"
+    ],
+    "WorkflowSearchDto": [
+      "id",
+      "trigger",
+      "name",
+      "description",
+      "enabled",
+      "logging"
+    ],
+    "WorkflowShareResponseDto": [
+      "trigger",
+      "name",
+      "description",
+      "steps"
+    ],
+    "WorkflowShareStepDto": [
+      "method",
+      "config",
+      "enabled"
+    ],
+    "WorkflowStepDto": [
+      "method",
+      "config",
+      "enabled"
+    ],
+    "WorkflowTriggerResponseDto": [
+      "trigger",
+      "types"
+    ],
+    "WorkflowUpdateDto": [
+      "trigger",
+      "name",
+      "description",
+      "enabled",
+      "logging",
+      "steps"
+    ]
+  },
+  "flags": {
+    "AdminConfigAppriseDto.enabled": "loose_bool",
+    "AdminConfigDatabaseBackupDto.enabled": "loose_bool",
+    "AdminConfigFFmpegDto.accelDecode": "loose_bool",
+    "AdminConfigFFmpegDto.bframes": "coerce_number",
+    "AdminConfigFFmpegDto.crf": "coerce_number",
+    "AdminConfigFFmpegDto.gopSize": "coerce_number",
+    "AdminConfigFFmpegDto.refs": "coerce_number",
+    "AdminConfigFFmpegDto.temporalAQ": "loose_bool",
+    "AdminConfigFFmpegDto.threads": "coerce_number",
+    "AdminConfigFFmpegDto.twoPass": "loose_bool",
+    "AdminConfigFFmpegRealtimeDto.enabled": "loose_bool",
+    "AdminConfigFacesDto.import": "loose_bool",
+    "AdminConfigGeneratedFullsizeImageDto.enabled": "loose_bool",
+    "AdminConfigGeneratedFullsizeImageDto.progressive": "loose_bool",
+    "AdminConfigGeneratedImageDto.progressive": "loose_bool",
+    "AdminConfigImageDto.extractEmbedded": "loose_bool",
+    "AdminConfigLibraryScanDto.enabled": "loose_bool",
+    "AdminConfigLibraryWatchDto.enabled": "loose_bool",
+    "AdminConfigLoggingDto.enabled": "loose_bool",
+    "AdminConfigMachineLearningAvailabilityChecksDto.enabled": "loose_bool",
+    "AdminConfigMachineLearningDto.enabled": "loose_bool",
+    "AdminConfigMapDto.enabled": "loose_bool",
+    "AdminConfigNewVersionCheckDto.enabled": "loose_bool",
+    "AdminConfigNightlyTasksDto.clusterNewFaces": "loose_bool",
+    "AdminConfigNightlyTasksDto.databaseCleanup": "loose_bool",
+    "AdminConfigNightlyTasksDto.generateMemories": "loose_bool",
+    "AdminConfigNightlyTasksDto.missingThumbnails": "loose_bool",
+    "AdminConfigNightlyTasksDto.removeStaleUploads": "loose_bool",
+    "AdminConfigNightlyTasksDto.syncQuotaUsage": "loose_bool",
+    "AdminConfigOAuthDto.allowInsecureRequests": "loose_bool",
+    "AdminConfigOAuthDto.autoLaunch": "loose_bool",
+    "AdminConfigOAuthDto.autoRegister": "loose_bool",
+    "AdminConfigOAuthDto.enabled": "loose_bool",
+    "AdminConfigOAuthDto.mobileOverrideEnabled": "loose_bool",
+    "AdminConfigPasskeyDto.enabled": "loose_bool",
+    "AdminConfigPasswordLoginDto.enabled": "loose_bool",
+    "AdminConfigReverseGeocodingDto.enabled": "loose_bool",
+    "AdminConfigServerDto.publicUsers": "loose_bool",
+    "AdminConfigSmtpDto.enabled": "loose_bool",
+    "AdminConfigSmtpTransportDto.ignoreCert": "loose_bool",
+    "AdminConfigSmtpTransportDto.secure": "loose_bool",
+    "AdminConfigStorageTemplateDto.enabled": "loose_bool",
+    "AdminConfigStorageTemplateDto.hashVerificationEnabled": "loose_bool",
+    "AdminConfigTrashDto.enabled": "loose_bool",
+    "AssetDownloadOriginalDto.edited": "string_bool",
+    "AssetFileSearchDto.isEdited": "string_bool",
+    "AssetFileSearchDto.isProgressive": "string_bool",
+    "AssetFileSearchDto.isTransparent": "string_bool",
+    "AssetMediaCreateDto.duration": "coerce_number",
+    "AssetMediaCreateDto.isFavorite": "string_bool",
+    "AssetMediaCreateDto.metadata": "json_parsed",
+    "AssetMediaOptionsDto.edited": "string_bool",
+    "AssetStatsDto.isFavorite": "string_bool",
+    "AssetStatsDto.isTrashed": "string_bool",
+    "ConfigAppriseDto.enabled": "loose_bool",
+    "ConfigFFmpegDto.accelDecode": "loose_bool",
+    "ConfigFFmpegDto.bframes": "coerce_number",
+    "ConfigFFmpegDto.crf": "coerce_number",
+    "ConfigFFmpegDto.gopSize": "coerce_number",
+    "ConfigFFmpegDto.refs": "coerce_number",
+    "ConfigFFmpegDto.temporalAQ": "loose_bool",
+    "ConfigFFmpegDto.threads": "coerce_number",
+    "ConfigFFmpegDto.twoPass": "loose_bool",
+    "ConfigSmtpDto.enabled": "loose_bool",
+    "EnvDto.DB_PORT": "coerce_number",
+    "EnvDto.IMMICH_API_METRICS_PORT": "coerce_number",
+    "EnvDto.IMMICH_MICROSERVICES_METRICS_PORT": "coerce_number",
+    "EnvDto.IMMICH_PORT": "coerce_number",
+    "EnvDto.REDIS_DBINDEX": "coerce_number",
+    "EnvDto.REDIS_PORT": "coerce_number",
+    "GetAlbumsDto.isOwned": "string_bool",
+    "GetAlbumsDto.isShared": "string_bool",
+    "HlsPlaylistHeaderDto.x-immich-hls-pos": "coerce_number",
+    "HlsSegmentHeaderDto.x-immich-hls-msn": "coerce_number",
+    "HlsSegmentParamDto.variantIndex": "coerce_number",
+    "HlsVariantParamDto.variantIndex": "coerce_number",
+    "IntegrityGetReportDto.limit": "coerce_number",
+    "LargeAssetSearchDto.minFileSize": "coerce_number",
+    "LargeAssetSearchDto.size": "coerce_number",
+    "MapMarkerDto.isArchived": "string_bool",
+    "MapMarkerDto.isFavorite": "string_bool",
+    "MapMarkerDto.withPartners": "string_bool",
+    "MapMarkerDto.withSharedAlbums": "string_bool",
+    "MapReverseGeocodeDto.lat": "coerce_number",
+    "MapReverseGeocodeDto.lon": "coerce_number",
+    "MemorySearchDto.isSaved": "string_bool",
+    "MemorySearchDto.isTrashed": "string_bool",
+    "MemorySearchDto.isUpcoming": "string_bool",
+    "MemorySearchDto.page": "coerce_number",
+    "MemorySearchDto.size": "coerce_number",
+    "NotificationSearchDto.unread": "string_bool",
+    "PersonSearchDto.isFavorite": "string_bool",
+    "PersonSearchDto.isHidden": "string_bool",
+    "PersonSearchDto.page": "coerce_number",
+    "PersonSearchDto.size": "coerce_number",
+    "PersonSearchDto.withHidden": "string_bool",
+    "SearchPeopleDto.withHidden": "string_bool",
+    "SearchSuggestionRequestDto.includeNull": "string_bool",
+    "TimeBucketAssetDto.hasCoordinates": "string_bool",
+    "TimeBucketAssetDto.isFavorite": "string_bool",
+    "TimeBucketAssetDto.isTrashed": "string_bool",
+    "TimeBucketAssetDto.withCoordinates": "string_bool",
+    "TimeBucketAssetDto.withPartners": "string_bool",
+    "TimeBucketAssetDto.withStacked": "string_bool",
+    "TimeBucketDto.hasCoordinates": "string_bool",
+    "TimeBucketDto.isFavorite": "string_bool",
+    "TimeBucketDto.isTrashed": "string_bool",
+    "TimeBucketDto.withCoordinates": "string_bool",
+    "TimeBucketDto.withPartners": "string_bool",
+    "TimeBucketDto.withStacked": "string_bool",
+    "UserAdminSearchDto.withDeleted": "string_bool",
+    "WorkflowGetLogsDto.limit": "coerce_number"
+  }
+}

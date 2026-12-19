@@ -1,0 +1,33 @@
+[package]
+name = "immich-core"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+axum = "0.8"
+base64 = "0.23.1"
+bcrypt = "0.19.3"
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
+futures = "0.3.34"
+http = "1.6.0"
+immich-openapi = { version = "0.1.0", path = "../immich-openapi" }
+rand = "0.10.5"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha1 = "0.11.0"
+sha2 = "0.11.3"
+sqlx = { version = "0.9.1", default-features = false, features = ["postgres"] }
+thiserror = "2.0.21"
+tokio = { version = "1.54.2", features = ["sync", "rt", "fs", "io-util", "macros", "net"] }
+tower = "0.5.3"
+tower-layer = "0.3.3"
+tower-service = "0.3.3"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["json", "registry", "ansi", "fmt", "std"] }
+uuid = { version = "1.29.3", features = ["v4"] }

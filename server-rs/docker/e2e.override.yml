@@ -1,0 +1,5 @@
+services:
+  immich-server:
+    image: immich-server-rs:latest
+    build: !reset null
+    pull_policy: never

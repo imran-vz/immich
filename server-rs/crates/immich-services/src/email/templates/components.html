@@ -1,0 +1,39 @@
+{% macro greeting(name) %}
+<p style="font-size:14px;line-height:24px;margin:0!important;margin-top:0!important;margin-bottom:0!important;margin-left:0!important;margin-right:0!important">Hey <strong>{{ name }}</strong>!</p>
+{% endmacro %}
+{% macro custom(html) %}
+<p style="font-size:14px;line-height:24px;margin:0!important;margin-top:0!important;margin-bottom:0!important;margin-left:0!important;margin-right:0!important"><div>{{ html }}</div></p>
+{% endmacro %}
+{% macro thumbnail(cid) %}
+<table align="center" width="100%" border="0" cellPadding="0" cellSpacing="0" role="presentation" style="display:flex!important;justify-content:center!important;margin-bottom:0!important;margin-top:0!important">
+<tbody>
+<tr>
+<td>
+<img alt="" src="cid:{{ cid }}" style="display:block;outline:none;border:none;text-decoration:none;max-width:300px!important;width:100%!important;border-radius:8px!important;box-shadow:rgba(50, 50, 93, 0.25) 0px 13px 27px -5px, rgba(0, 0, 0, 0.3) 0px 8px 16px -8px"/>
+</td>
+</tr>
+</tbody>
+</table>
+{% endmacro %}
+{% macro button(href, label) %}
+<table align="center" width="100%" border="0" cellPadding="0" cellSpacing="0" role="presentation" style="display:flex!important;justify-content:center!important;margin-bottom:24px!important;margin-top:24px!important">
+<tbody>
+<tr>
+<td>
+<a href="{{ href }}" class="hover_no-underline hover_text-gray-50" style="line-height:100%;text-decoration:none!important;display:inline-block;max-width:100%;mso-padding-alt:0px;border-style:solid!important;border-width:1px!important;background-color:rgb(66,80,175)!important;border-radius:9999px!important;text-decoration-line:none!important;color:rgb(255,255,254)!important;font-weight:700!important;text-transform:uppercase!important" target="_blank">
+<span><!--[if mso]><i style="mso-font-width:0%;mso-text-raise:0px" hidden></i><![endif]--></span>
+<span style="max-width:100%;display:inline-block;line-height:120%;mso-padding-alt:0px">
+<p style="font-size:14px;line-height:24px;margin-bottom:12px!important;margin-top:12px!important;margin-right:32px!important;margin-left:32px!important">{{ label }}</p>
+</span>
+<span><!--[if mso]><i style="mso-font-width:0%" hidden>&#8203;</i><![endif]--></span>
+</a>
+</td>
+</tr>
+</tbody>
+</table>
+{% endmacro %}
+{% macro fallback_link(message, href) %}
+<p style="font-size:12px!important;line-height:1.3333333333333333!important;margin-top:16px;margin-bottom:16px">{{ message }}<br/>
+<a href="{{ href }}" style="color:#067df7;text-decoration-line:none" target="_blank">{{ href }}</a>
+</p>
+{% endmacro %}

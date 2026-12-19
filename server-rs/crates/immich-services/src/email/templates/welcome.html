@@ -1,0 +1,13 @@
+{% import "components.html" as c %}
+{% if custom_html %}
+{{ c.custom(custom_html) }}
+{% else %}
+{{ c.greeting(display_name) }}
+<p style="font-size:14px;line-height:24px;margin-top:16px;margin-bottom:16px">A new account has been created for you.</p>
+<p style="font-size:14px;line-height:24px;margin-top:16px;margin-bottom:16px"><strong>Username</strong>{{ ": " }}
+{% if username %}<!-- -->{{ username }}{% endif %}
+{% if password %}<br/><strong>Password</strong>: <!-- -->{{ password }}{% endif %}
+</p>
+{% endif %}
+{{ c.button(base_url ~ "/auth/login", "Login") }}
+{{ c.fallback_link("If you cannot click the button use the link below to proceed with first login.", base_url) }}

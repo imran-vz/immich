@@ -1,0 +1,17 @@
+[package]
+name = "immich-openapi"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono = { version = "0.4.46", default-features = false, features = ["std", "serde", "clock"] }
+indexmap = { version = "2.15.0", features = ["serde"] }
+regex = "1.13.2"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+uuid = { version = "1.29.3", features = ["serde"] }
