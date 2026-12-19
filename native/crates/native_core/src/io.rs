@@ -1,4 +1,3 @@
-use napi_derive::napi;
 use rs_vips::VipsImage as Image;
 use rs_vips::enums::{ForeignKeep, ForeignSubsample};
 use rs_vips::voption::{Setter, VOption};
@@ -11,7 +10,7 @@ pub enum Source<'a> {
     Buffer(&'a [u8]),
 }
 
-#[napi(object)]
+#[cfg_attr(feature = "napi", napi_derive::napi(object))]
 pub struct Dimensions {
     pub width: u32,
     pub height: u32,
@@ -41,7 +40,7 @@ impl Source<'_> {
     }
 }
 
-#[napi(string_enum = "lowercase")]
+#[cfg_attr(feature = "napi", napi_derive::napi(string_enum = "lowercase"))]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Format {
     Jpeg,
@@ -49,7 +48,7 @@ pub enum Format {
     Webp,
 }
 
-#[napi(string_enum = "lowercase")]
+#[cfg_attr(feature = "napi", napi_derive::napi(string_enum = "lowercase"))]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Effort {
     Low,
@@ -58,7 +57,7 @@ pub enum Effort {
     Max,
 }
 
-#[napi(object)]
+#[cfg_attr(feature = "napi", napi_derive::napi(object))]
 #[derive(Clone, Copy, Debug)]
 pub struct Encode {
     pub format: Format,

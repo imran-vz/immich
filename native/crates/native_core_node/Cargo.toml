@@ -9,7 +9,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-native_core = { path = "../native_core", features = ["server"] }
+native_core = { path = "../native_core", features = ["napi", "server"] }
 napi = { workspace = true }
 napi-derive = { workspace = true }
 

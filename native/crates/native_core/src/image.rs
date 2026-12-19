@@ -1,6 +1,5 @@
 use std::sync::{Arc, OnceLock};
 
-use napi_derive::napi;
 use rs_vips::VipsImage as Image;
 use rs_vips::enums::{Angle, Direction, Interpretation};
 
@@ -10,7 +9,7 @@ use crate::io::{Encode, Hdr, Source};
 use crate::raw;
 use crate::vips::{self, Result};
 
-#[napi(object)]
+#[cfg_attr(feature = "napi", napi_derive::napi(object))]
 #[derive(Clone, Copy, Debug)]
 pub struct Decode {
     pub profile: Profile,
@@ -19,14 +18,14 @@ pub struct Decode {
     pub size: Option<u32>,
 }
 
-#[napi(string_enum = "lowercase")]
+#[cfg_attr(feature = "napi", napi_derive::napi(string_enum = "lowercase"))]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Fit {
     Inside,
     Outside,
 }
 
-#[napi(object)]
+#[cfg_attr(feature = "napi", napi_derive::napi(object))]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Crop {
     pub left: u32,
@@ -35,7 +34,7 @@ pub struct Crop {
     pub height: u32,
 }
 
-#[napi(string_enum = "camelCase")]
+#[cfg_attr(feature = "napi", napi_derive::napi(string_enum = "camelCase"))]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Step {
     Rotate90,
@@ -45,7 +44,7 @@ pub enum Step {
     MirrorVertical,
 }
 
-#[napi(object)]
+#[cfg_attr(feature = "napi", napi_derive::napi(object))]
 #[derive(Clone, Debug)]
 pub struct Transform {
     pub crop: Option<Crop>,

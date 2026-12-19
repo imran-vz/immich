@@ -13,15 +13,8 @@ avif = ["codecs/avif"]
 jxl = ["codecs/jxl"]
 # One group per target.
 flutter = ["convert", "rotate", "thumbhash", "jxl"]
-server = [
-    "dep:moxcms",
-    "dep:napi",
-    "dep:napi-derive",
-    "dep:rawler",
-    "dep:rs-vips",
-    "codecs/napi",
-    "jxl",
-]
+server = ["dep:moxcms", "dep:rawler", "dep:rs-vips", "jxl"]
+napi = ["dep:napi", "dep:napi-derive", "codecs/napi"]
 
 [dependencies]
 codecs = { path = "../codecs", default-features = false, optional = true }
