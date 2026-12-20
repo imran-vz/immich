@@ -97,6 +97,15 @@ async fn other_connection_try_lock(url: &str, lock: DatabaseLock) -> bool {
     matches!(locked, Ok(true))
 }
 
+async fn vector_indexes(pool: &PgPool) -> Vec<(String, String)> {
+    sqlx::query_as(
+        "SELECT indexname::text, indexdef FROM pg_indexes WHERE indexname IN ('clip_index', 'face_index') ORDER BY 1",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap_or_default()
+}
+
 async fn create_ledger(scratch: &Scratch) {
     scratch
         .exec(
@@ -470,21 +479,11 @@ async fn boot_checks_on_existing_database() {
     insert_ledger(&scratch, &ledger::expected_migrations()).await;
     let env = Env::from_vars([("DB_URL", scratch.url.as_str())]);
     let Ok(env) = env else { panic!("env") };
-    let result = boot::run_boot_checks(&scratch.db, &env).await;
-    assert!(
-        matches!(&result, Err(DbError::Boot(message)) if message.contains("not activated")),
-        "{result:?}"
-    );
-
-    scratch
-        .exec("CREATE EXTENSION IF NOT EXISTS vchord CASCADE")
-        .await;
     scratch
         .exec(
-            "CREATE TABLE smart_search (\"assetId\" uuid PRIMARY KEY, embedding vector(4) NOT NULL);
-             CREATE INDEX clip_index ON smart_search USING vchordrq (embedding vector_cosine_ops);
-             CREATE TABLE face_search (\"faceId\" uuid PRIMARY KEY, embedding vector(4) NOT NULL);
-             CREATE INDEX face_index ON face_search USING vchordrq (embedding vector_cosine_ops);",
+            "CREATE EXTENSION vector;
+             CREATE TABLE smart_search (\"assetId\" uuid PRIMARY KEY, embedding vector(4) NOT NULL);
+             CREATE TABLE face_search (\"faceId\" uuid PRIMARY KEY, embedding vector(4) NOT NULL);",
         )
         .await;
 
@@ -504,5 +503,96 @@ async fn boot_checks_on_existing_database() {
     let second = boot::run_boot_checks(&scratch.db, &env).await;
     assert!(second.is_ok_and(|report| report.rs_migrations_applied.is_empty()));
 
+    scratch.drop_database().await;
+}
+
+#[tokio::test]
+async fn boot_restores_vectorchord_after_a_postgres_major_upgrade() {
+    let Some(scratch) = Scratch::create().await else {
+        return;
+    };
+    let pool = scratch.pool();
+    let Ok(env) = Env::from_vars([("DB_URL", scratch.url.as_str())]) else {
+        panic!("env")
+    };
+    let first = boot::run_boot_checks(&scratch.db, &env).await;
+    assert!(
+        first.is_ok_and(|report| report.baseline_applied),
+        "fresh boot"
+    );
+    let indexes = vector_indexes(pool).await;
+    assert_eq!(indexes.len(), 2);
+
+    scratch
+        .exec(&format!(
+            "DROP EXTENSION vchord CASCADE;
+             ALTER DATABASE \"{}\" RESET vchordrq.probes",
+            scratch.name
+        ))
+        .await;
+    assert!(vector_indexes(pool).await.is_empty());
+
+    let restored = boot::run_boot_checks(&scratch.db, &env).await;
+    let Ok(restored) = restored else {
+        panic!("boot checks failed: {restored:?}")
+    };
+    assert!(!restored.baseline_applied);
+    assert!(restored.migrations_applied.is_empty());
+    assert_eq!(vector_indexes(pool).await, indexes);
+    let versions = boot::get_extension_versions(pool, DatabaseExtension::VECTOR_EXTENSIONS)
+        .await
+        .unwrap_or_default();
+    assert!(matches!(
+        boot::check_extension(DatabaseExtension::VectorChord, &versions),
+        Ok(ExtensionCheck::Ok)
+    ));
+    let mut connection = connect(&scratch.url).await;
+    let probes: Result<String, _> = sqlx::query_scalar("SHOW vchordrq.probes")
+        .fetch_one(&mut connection)
+        .await;
+    assert_eq!(probes.ok().as_deref(), Some("1"));
+    let _ = connection.close().await;
+
+    scratch.drop_database().await;
+}
+
+#[tokio::test]
+async fn boot_explains_how_to_activate_vectorchord_without_permission() {
+    let Some(scratch) = Scratch::create().await else {
+        return;
+    };
+    let role = format!("{}_limited", scratch.name);
+    create_ledger(&scratch).await;
+    insert_ledger(&scratch, &ledger::expected_migrations()).await;
+    scratch
+        .exec(&format!(
+            "CREATE ROLE \"{role}\" LOGIN PASSWORD 'limited';
+             GRANT SELECT ON public.kysely_migrations TO \"{role}\""
+        ))
+        .await;
+    let Ok(mut url) = url::Url::parse(&scratch.url) else {
+        panic!("url")
+    };
+    assert!(url.set_username(&role).is_ok());
+    assert!(url.set_password(Some("limited")).is_ok());
+    let Ok(env) = Env::from_vars([("DB_URL", url.as_str())]) else {
+        panic!("env")
+    };
+    let db = match Db::connect(&env).await {
+        Ok(db) => db,
+        Err(error) => panic!("connect: {error}"),
+    };
+
+    let result = boot::run_boot_checks(&db, &env).await;
+    assert!(
+        matches!(&result, Err(DbError::Boot(message))
+            if message.contains("CREATE EXTENSION IF NOT EXISTS vchord CASCADE")
+                && message.contains("permission denied")),
+        "{result:?}"
+    );
+
+    db.close().await;
+    scratch.exec(&format!("DROP OWNED BY \"{role}\"")).await;
+    scratch.exec(&format!("DROP ROLE \"{role}\"")).await;
     scratch.drop_database().await;
 }

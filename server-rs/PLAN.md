@@ -32,7 +32,7 @@ The Rust server keeps the `public` schema byte-for-byte and never runs DDL in it
 - **Rust-only state** lives in a separate `immich_rs` schema: job queue tables and its own migration ledger.
   - `getSchemaDrift` inspects Node's own tables, so Node will not see it.
   - Rule: fork schema changes must be additive and live in `immich_rs`, so that Node rollback stays possible.
-- **Boot checks.** Port the extension and version checks from `server/src/services/database.service.ts` (Postgres range, vchord availability, `reindexVectorsIfNeeded`, prewarm). Skip `runMigrations` and the drift check.
+- **Boot checks.** Port the extension and version checks from `server/src/services/database.service.ts` (Postgres range, vchord availability, `reindexVectorsIfNeeded`, prewarm). Create the vector extension when it is missing, because a Postgres major upgrade drops it. Skip `runMigrations` and the drift check.
 - **Advisory locks.** Keep the `DatabaseLock` numbers from `enum.ts:1048`, so Node and Rust exclude each other if both are started by accident.
 
 ### On-disk paths

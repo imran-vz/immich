@@ -133,9 +133,9 @@ pub mod messages {
         )
     }
 
-    pub fn not_activated(name: &str, extension: &str) -> String {
+    pub fn create_failed(name: &str, extension: &str) -> String {
         format!(
-            "The {name} extension is available but not activated in this database.\n    The Rust server does not run DDL against an existing Immich schema.\n    Please run 'CREATE EXTENSION IF NOT EXISTS {extension} CASCADE' manually as a superuser, or start the Node server once."
+            "Failed to activate {name} extension.\n    Please ensure the Postgres instance has {name} installed.\n\n    If the Postgres instance already has {name} installed, Immich may not have the necessary permissions to activate it.\n    In this case, please run 'CREATE EXTENSION IF NOT EXISTS {extension} CASCADE' manually as a superuser.\n    See https://docs.immich.app/guides/database-queries for how to query the database."
         )
     }
 
@@ -297,6 +297,24 @@ pub async fn set_default_probes(pool: &PgPool) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
+pub async fn create_extension(
+    pool: &PgPool,
+    extension: DatabaseExtension,
+) -> Result<(), sqlx::Error> {
+    tracing::info!(target: "DatabaseRepository", "Creating {} extension", extension.display_name());
+    let statement = format!(
+        "CREATE EXTENSION IF NOT EXISTS {} CASCADE",
+        quote_ident(extension.as_str())
+    );
+    sqlx::raw_sql(sqlx::AssertSqlSafe(statement))
+        .execute(pool)
+        .await?;
+    if extension == DatabaseExtension::VectorChord {
+        set_default_probes(pool).await?;
+    }
+    Ok(())
+}
+
 pub async fn prewarm(
     pool: &PgPool,
     extension: DatabaseExtension,
@@ -454,7 +472,12 @@ pub async fn run_boot_checks(db: &Db, env: &Env) -> Result<BootReport, DbError> 
         match check_extension(extension, &get_extension_versions(pool, DatabaseExtension::VECTOR_EXTENSIONS).await?)? {
             ExtensionCheck::Ok => {}
             ExtensionCheck::NotActivated => {
-                return Err(DbError::Boot(messages::not_activated(name, extension.as_str())));
+                create_extension(pool, extension).await.map_err(|error| {
+                    DbError::Boot(format!(
+                        "{}\n    {error}",
+                        messages::create_failed(name, extension.as_str())
+                    ))
+                })?;
             }
             ExtensionCheck::UpdateAvailable { installed, available } => {
                 tracing::warn!(
