@@ -53,10 +53,21 @@ pub enum MlError {
     AllFailed(String),
     #[error("Machine learning response is missing '{0}'")]
     InvalidResponse(&'static str),
+    #[error("Machine learning did not answer within {} seconds", .0.as_secs())]
+    TimedOut(Duration),
     #[error("{0}")]
     Response(String),
     #[error(transparent)]
     Io(#[from] std::io::Error),
+}
+
+impl MlError {
+    pub fn is_outage(&self) -> bool {
+        matches!(
+            self,
+            MlError::AllFailed(_) | MlError::TimedOut(_) | MlError::Response(_)
+        )
+    }
 }
 
 impl From<MlError> for immich_core::ApiError {
@@ -229,12 +240,35 @@ impl MlClient {
     }
 
     pub async fn predict(&self, payload: &ModelPayload, request: &Value) -> Result<Value, MlError> {
+        match embedded::lease().await? {
+            Some(lease) => self.predict_embedded(&lease, payload, request).await,
+            None => {
+                self.predict_at(&self.http, self.ordered_urls()?, payload, request)
+                    .await
+            }
+        }
+    }
+
+    async fn predict_embedded(
+        &self,
+        lease: &embedded::Lease,
+        payload: &ModelPayload,
+        request: &Value,
+    ) -> Result<Value, MlError> {
+        let urls = vec![lease.url().to_owned()];
+        lease
+            .within_limit(self.predict_at(&self.embedded_http, urls, payload, request))
+            .await?
+    }
+
+    async fn predict_at(
+        &self,
+        http: &reqwest::Client,
+        urls: Vec<String>,
+        payload: &ModelPayload,
+        request: &Value,
+    ) -> Result<Value, MlError> {
         let entries = request.to_string();
-        let embedded = embedded::lease().await?;
-        let (http, urls) = match &embedded {
-            Some(lease) => (&self.embedded_http, vec![lease.url().to_owned()]),
-            None => (&self.http, self.ordered_urls()?),
-        };
         for url in urls {
             let Some(target) = endpoint(&url, "predict") else {
                 tracing::warn!(target: LOG_CONTEXT, "Machine learning request to \"{url}\" failed");

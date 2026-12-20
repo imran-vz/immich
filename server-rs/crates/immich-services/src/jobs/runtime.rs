@@ -27,6 +27,7 @@ const LOG_TARGET: &str = "JobRepository";
 pub struct RuntimeOptions {
     pub poll_interval: Duration,
     pub shutdown_grace: Duration,
+    pub ml_retry_delay: Duration,
     pub worker_threads: usize,
     pub queues: Vec<QueueName>,
 }
@@ -36,6 +37,7 @@ impl Default for RuntimeOptions {
         Self {
             poll_interval: Duration::from_secs(30),
             shutdown_grace: Duration::from_secs(10),
+            ml_retry_delay: Duration::from_secs(30),
             worker_threads: std::thread::available_parallelism()
                 .map(usize::from)
                 .unwrap_or(2)

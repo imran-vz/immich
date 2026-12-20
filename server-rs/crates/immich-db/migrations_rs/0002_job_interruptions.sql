@@ -1,0 +1,3 @@
+ALTER TABLE immich_rs.job
+  ADD COLUMN IF NOT EXISTS crashes integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS retries integer NOT NULL DEFAULT 0;

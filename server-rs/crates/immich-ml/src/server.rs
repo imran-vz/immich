@@ -152,6 +152,7 @@ pub fn app(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/", get(root))
         .route("/ping", get(ping))
+        .route("/status", get(status))
         .route("/predict", post(predict))
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
@@ -170,6 +171,14 @@ async fn ping() -> Response {
         "pong",
     )
         .into_response()
+}
+
+async fn status() -> Response {
+    let downloading = crate::download::in_progress();
+    json_response(
+        StatusCode::OK,
+        serde_json::json!({ "downloading": downloading }).to_string(),
+    )
 }
 
 async fn not_found() -> Response {

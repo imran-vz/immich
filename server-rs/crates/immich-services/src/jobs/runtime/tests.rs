@@ -18,6 +18,7 @@ use super::*;
 use crate::jobs::{
     BaseJob, EntityJob, JobItem, JobSource, JobStatus, NotifyAlbumUpdateJob, queue_in,
 };
+use crate::ml_client::MlError;
 use crate::system_config::{ConfigEvent, ConfigEventKind, SystemConfig, default_config};
 
 const TEST_DB_URL: &str = "IMMICH_RS_TEST_DB_URL";
@@ -142,6 +143,7 @@ fn options(queues: &[QueueName]) -> RuntimeOptions {
     RuntimeOptions {
         poll_interval: Duration::from_secs(60),
         shutdown_grace: Duration::from_millis(200),
+        ml_retry_delay: Duration::from_millis(50),
         worker_threads: 2,
         queues: queues.to_vec(),
     }
@@ -661,6 +663,117 @@ async fn stale_active_rows_are_recovered_at_boot() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn jobs_that_keep_crashing_the_server_are_given_up() {
+    let Some(db) = TestDb::create("crashes", false).await else {
+        return;
+    };
+    db.exec(
+        "insert into immich_rs.job (queue, name, data, state, started_at, crashes) values
+           ('backgroundTask', 'TagCleanup', '{}', 'active', now(), 0),
+           ('backgroundTask', 'PersonCleanup', '{}', 'active', now(), 1),
+           ('backgroundTask', 'SessionCleanup', '{}', 'active', now(), 2)",
+    )
+    .await;
+    let survivors = Probe::default();
+    let crasher = Probe::default();
+    let mut registry = JobRegistry::new();
+    survivors.register(&mut registry, JobName::TagCleanup, Duration::ZERO);
+    survivors.register(&mut registry, JobName::PersonCleanup, Duration::ZERO);
+    crasher.register(&mut registry, JobName::SessionCleanup, Duration::ZERO);
+    let runtime = JobRuntime::start_on(
+        &Handle::current(),
+        db.ctx.clone(),
+        registry,
+        options(&[QueueName::BackgroundTask]),
+    );
+    assert!(
+        wait_until(Duration::from_secs(5), || async {
+            db.rows().await.len() == 1
+        })
+        .await
+    );
+    runtime.shutdown().await;
+    assert_eq!(survivors.done(), 2);
+    assert_eq!(crasher.done(), 0);
+    let rows = db.rows().await;
+    assert_eq!(rows[0].name, "SessionCleanup");
+    assert_eq!(rows[0].state, "failed");
+    assert_eq!(
+        rows[0].error.as_deref(),
+        Some("The server stopped unexpectedly 3 times while this job was running")
+    );
+    assert!(rows[0].finished_at.is_some());
+    db.drop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn machine_learning_outages_are_retried_once() {
+    let Some(db) = TestDb::create("ml_retry", false).await else {
+        return;
+    };
+    let recovering = Arc::new(AtomicUsize::new(0));
+    let broken = Arc::new(AtomicUsize::new(0));
+    let unrelated = Arc::new(AtomicUsize::new(0));
+    let hooked = Arc::new(AtomicUsize::new(0));
+    let mut registry = JobRegistry::new();
+    let hook_count = hooked.clone();
+    registry.on_error(move |_, _, _| {
+        let hook_count = hook_count.clone();
+        async move {
+            hook_count.fetch_add(1, Ordering::SeqCst);
+        }
+    });
+    let (first, second, third) = (recovering.clone(), broken.clone(), unrelated.clone());
+    let registered = registry
+        .register(JobName::TagCleanup, "Ml.recovers", move |_, _| {
+            let run = first.fetch_add(1, Ordering::SeqCst);
+            async move {
+                if run == 0 {
+                    return Err(MlError::TimedOut(Duration::from_secs(300)).into());
+                }
+                Ok(JobStatus::Success)
+            }
+        })
+        .and_then(|registry| {
+            registry.register(JobName::PersonCleanup, "Ml.broken", move |_, _| {
+                second.fetch_add(1, Ordering::SeqCst);
+                async { Err(MlError::AllFailed("request".to_owned()).into()) }
+            })
+        })
+        .and_then(|registry| {
+            registry.register(JobName::SessionCleanup, "Ml.misconfigured", move |_, _| {
+                third.fetch_add(1, Ordering::SeqCst);
+                async { Err(MlError::NotSetup.into()) }
+            })
+        });
+    assert!(registered.is_ok());
+    let runtime = JobRuntime::start_on(
+        &Handle::current(),
+        db.ctx.clone(),
+        registry,
+        options(&[QueueName::BackgroundTask]),
+    );
+    db.enqueue(vec![
+        JobItem::TagCleanup(BaseJob::default()),
+        JobItem::PersonCleanup(BaseJob::default()),
+        JobItem::SessionCleanup(BaseJob::default()),
+    ])
+    .await;
+    let settled = wait_until(Duration::from_secs(5), || async {
+        let rows = db.rows().await;
+        rows.len() == 2 && rows.iter().all(|row| row.state == "failed")
+    })
+    .await;
+    runtime.shutdown().await;
+    assert!(settled, "{:?}", db.rows().await);
+    assert_eq!(recovering.load(Ordering::SeqCst), 2);
+    assert_eq!(broken.load(Ordering::SeqCst), 2);
+    assert_eq!(unrelated.load(Ordering::SeqCst), 1);
+    assert_eq!(hooked.load(Ordering::SeqCst), 2);
+    db.drop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn shutdown_requeues_interrupted_jobs() {
     let Some(db) = TestDb::create("shutdown", false).await else {
         return;
@@ -686,6 +799,7 @@ async fn shutdown_requeues_interrupted_jobs() {
     let rows = db.rows().await;
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].state, "waiting");
+    assert_eq!(rows[0].crashes, 0);
     assert_eq!(probe.done(), 0);
     db.drop().await;
 }

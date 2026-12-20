@@ -200,7 +200,13 @@ async fn immich_rs_migrations_apply_once() {
     let pool = scratch.pool();
 
     let applied = rs_migrations::run_rs_migrations(pool).await;
-    assert_eq!(applied.ok(), Some(vec!["0001_job_queue".to_owned()]));
+    assert_eq!(
+        applied.ok(),
+        Some(vec![
+            "0001_job_queue".to_owned(),
+            "0002_job_interruptions".to_owned()
+        ])
+    );
     let again = rs_migrations::run_rs_migrations(pool).await;
     assert_eq!(again.ok(), Some(Vec::new()));
     let recorded = rs_migrations::applied_rs_migrations(pool)
@@ -496,7 +502,10 @@ async fn boot_checks_on_existing_database() {
     assert_eq!(report.ledger_count, ledger::expected_migrations().len());
     assert_eq!(
         report.rs_migrations_applied,
-        vec!["0001_job_queue".to_owned()]
+        vec![
+            "0001_job_queue".to_owned(),
+            "0002_job_interruptions".to_owned()
+        ]
     );
     assert!(other_connection_try_lock(&scratch.url, DatabaseLock::Migrations).await);
 

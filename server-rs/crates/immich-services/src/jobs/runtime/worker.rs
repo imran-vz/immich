@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures::FutureExt;
-use immich_core::error::ApiResult;
+use immich_core::error::{ApiError, ApiResult};
 use immich_db::repos::job::{self as job_repo, JobRow};
 use immich_openapi::QueueName;
 use tokio::sync::watch;
@@ -15,8 +15,16 @@ use super::{LOG_TARGET, Shared};
 use crate::jobs::item::JobItem;
 use crate::jobs::on_done::on_done;
 use crate::jobs::registry::JobStatus;
+use crate::ml_client::MlError;
 
 const MAX_BACKOFF: Duration = Duration::from_secs(30);
+const MAX_ML_RETRIES: i32 = 1;
+
+enum Outcome {
+    Done(JobStatus),
+    Retry(String),
+    Failed(String),
+}
 
 struct Slots {
     tasks: JoinSet<()>,
@@ -152,7 +160,7 @@ async fn stop(shared: &Arc<Shared>, queue: QueueName, mut slots: Slots) {
     if ids.is_empty() {
         return;
     }
-    match job_repo::requeue_active(&shared.ctx.db.jobs, Some(&ids)).await {
+    match job_repo::requeue_active(&shared.ctx.db.jobs, &ids).await {
         Ok(_) => tracing::warn!(
             target: LOG_TARGET,
             "Interrupted {} {} jobs; they will run again",
@@ -189,14 +197,23 @@ async fn process(shared: &Shared, item: &JobItem) -> ApiResult<JobStatus> {
     Ok(status)
 }
 
-async fn run(shared: &Shared, row: &JobRow) -> Result<JobStatus, String> {
-    let item = JobItem::from_parts(&row.name, row.data.0.clone())
-        .map_err(|error| format!("Invalid job data: {error}"))?;
+fn is_ml_outage(error: &ApiError) -> bool {
+    matches!(error, ApiError::Internal(error) if error.downcast_ref::<MlError>().is_some_and(MlError::is_outage))
+}
+
+async fn run(shared: &Shared, row: &JobRow) -> Outcome {
+    let item = match JobItem::from_parts(&row.name, row.data.0.clone()) {
+        Ok(item) => item,
+        Err(error) => return Outcome::Failed(format!("Invalid job data: {error}")),
+    };
     let outcome = AssertUnwindSafe(process(shared, &item))
         .catch_unwind()
         .await;
     let message = match outcome {
-        Ok(Ok(status)) => return Ok(status),
+        Ok(Ok(status)) => return Outcome::Done(status),
+        Ok(Err(error)) if row.retries < MAX_ML_RETRIES && is_ml_outage(&error) => {
+            return Outcome::Retry(error.to_string());
+        }
         Ok(Err(error)) => error.to_string(),
         Err(panic) => panic_message(panic.as_ref()),
     };
@@ -205,7 +222,7 @@ async fn run(shared: &Shared, row: &JobRow) -> Result<JobStatus, String> {
         .registry
         .emit_error(&shared.ctx, &item, Arc::from(message.as_str()))
         .await;
-    Err(message)
+    Outcome::Failed(message)
 }
 
 async fn execute(shared: Arc<Shared>, row: JobRow) {
@@ -213,21 +230,29 @@ async fn execute(shared: Arc<Shared>, row: JobRow) {
     immich_core::telemetry::on_job_start(&row.queue);
     let outcome = run(&shared, &row).await;
     immich_core::telemetry::on_job_complete(&row.queue);
-    let failure = match outcome {
-        Ok(status) => {
+    let retry_delay = shared.options.ml_retry_delay;
+    match &outcome {
+        Outcome::Done(status) => {
             tracing::trace!(target: LOG_TARGET, "Job {} ({}) finished: {}", row.name, row.id, status.as_str());
-            None
         }
-        Err(message) => {
+        Outcome::Retry(message) => {
+            tracing::warn!(target: "JobService", "Job {} ({}) will run again in {retry_delay:?}: {message}", row.name, row.id);
+        }
+        Outcome::Failed(message) => {
             tracing::error!(target: "JobService", "Unable to run job handler ({}): {message}", row.name);
-            Some(message.replace('\0', ""))
         }
-    };
+    }
     let mut failures = 0u32;
     loop {
-        let recorded = match &failure {
-            None => job_repo::complete(pool, row.id).await,
-            Some(message) => job_repo::fail(pool, row.id, message).await,
+        let recorded = match &outcome {
+            Outcome::Done(_) => job_repo::complete(pool, row.id).await,
+            Outcome::Retry(message) => {
+                let delay = i64::try_from(retry_delay.as_millis()).unwrap_or(i64::MAX);
+                job_repo::retry_later(pool, row.id, &message.replace('\0', ""), delay).await
+            }
+            Outcome::Failed(message) => {
+                job_repo::fail(pool, row.id, &message.replace('\0', "")).await
+            }
         };
         let Err(error) = recorded else {
             return;

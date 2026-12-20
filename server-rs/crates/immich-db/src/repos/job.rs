@@ -36,6 +36,8 @@ pub struct JobRow {
     pub started_at: Option<DateTime<Utc>>,
     pub finished_at: Option<DateTime<Utc>>,
     pub error: Option<String>,
+    pub crashes: i32,
+    pub retries: i32,
 }
 
 impl JobRow {
@@ -441,9 +443,72 @@ pub async fn fail(
     Ok(())
 }
 
+pub async fn retry_later(
+    executor: impl sqlx::PgExecutor<'_>,
+    id: i64,
+    error: &str,
+    delay_ms: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        r#"
+        update immich_rs.job
+        set
+          "state" = 'delayed',
+          "run_at" = now() + greatest($3::int8, 0) * interval '1 millisecond',
+          "started_at" = null,
+          "error" = $2,
+          "retries" = "retries" + 1
+        where "id" = $1
+        "#,
+    )
+    .bind(id)
+    .bind(error)
+    .bind(delay_ms)
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct CrashedJob {
+    pub id: i64,
+    pub queue: String,
+    pub name: String,
+    pub gave_up: bool,
+}
+
+pub async fn recover_crashed(
+    executor: impl sqlx::PgExecutor<'_>,
+    max_crashes: i32,
+) -> Result<Vec<CrashedJob>, sqlx::Error> {
+    sqlx::query_as(
+        r#"
+        update immich_rs.job
+        set
+          "crashes" = "crashes" + 1,
+          "state" = case
+            when "crashes" + 1 >= $1 then 'failed'
+            when "run_at" > now() then 'delayed'
+            else 'waiting'
+          end,
+          "started_at" = case when "crashes" + 1 >= $1 then "started_at" end,
+          "finished_at" = case when "crashes" + 1 >= $1 then now() end,
+          "error" = case
+            when "crashes" + 1 >= $1
+            then 'The server stopped unexpectedly ' || ("crashes" + 1) || ' times while this job was running'
+          end
+        where "state" = 'active'
+        returning "id", "queue", "name", "state" = 'failed' as "gave_up"
+        "#,
+    )
+    .bind(max_crashes)
+    .fetch_all(executor)
+    .await
+}
+
 pub async fn requeue_active(
     executor: impl sqlx::PgExecutor<'_>,
-    ids: Option<&[i64]>,
+    ids: &[i64],
 ) -> Result<Vec<String>, sqlx::Error> {
     sqlx::query_scalar(
         r#"
@@ -452,7 +517,7 @@ pub async fn requeue_active(
           set
             "state" = case when "run_at" > now() then 'delayed' else 'waiting' end,
             "started_at" = null
-          where "state" = 'active' and ($1::int8[] is null or "id" = any($1::int8[]))
+          where "state" = 'active' and "id" = any($1::int8[])
           returning "queue"
         )
         select distinct "queue" from "requeued" order by "queue"

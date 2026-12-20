@@ -1,10 +1,36 @@
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use futures::StreamExt;
 use serde::Deserialize;
 use tokio::io::AsyncWriteExt;
 
 use crate::config::Settings;
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+const READ_TIMEOUT: Duration = Duration::from_secs(60);
+
+static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+
+struct Active;
+
+impl Active {
+    fn start() -> Self {
+        ACTIVE.fetch_add(1, Ordering::SeqCst);
+        Self
+    }
+}
+
+impl Drop for Active {
+    fn drop(&mut self) {
+        ACTIVE.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+pub fn in_progress() -> bool {
+    ACTIVE.load(Ordering::SeqCst) > 0
+}
 
 const IGNORED_SUFFIXES: [&str; 2] = [".armnn", ".rknn"];
 
@@ -73,6 +99,8 @@ fn client() -> Result<reqwest::Client, DownloadError> {
     }
     Ok(reqwest::Client::builder()
         .user_agent("immich-ml")
+        .connect_timeout(CONNECT_TIMEOUT)
+        .read_timeout(READ_TIMEOUT)
         .default_headers(headers)
         .build()?)
 }
@@ -145,6 +173,7 @@ pub fn download_snapshot(
     name: &str,
     cache_dir: &Path,
 ) -> Result<(), DownloadError> {
+    let _active = Active::start();
     match tokio::runtime::Handle::try_current() {
         Ok(handle) => handle.block_on(snapshot(settings, name, cache_dir)),
         Err(_) => tokio::runtime::Builder::new_current_thread()
@@ -175,6 +204,17 @@ mod tests {
             safe_join(root, "textual/model.onnx").ok(),
             Some(PathBuf::from("/cache/textual/model.onnx"))
         );
+    }
+
+    #[test]
+    fn reports_running_downloads() {
+        assert!(!in_progress());
+        let first = Active::start();
+        let second = Active::start();
+        drop(first);
+        assert!(in_progress());
+        drop(second);
+        assert!(!in_progress());
     }
 
     #[test]

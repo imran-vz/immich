@@ -122,6 +122,12 @@ One process with one supervisor loop.
 - Python and Rust ML are therefore interchangeable at any moment, and M1–M4 use the existing Python container.
 - With `IMMICH_ML_EMBEDDED=true` the server spawns `immich ml` on first use and kills it after the model TTL. This mirrors `idle_shutdown_task` in `machine-learning/immich_ml/main.py`.
 - Idle cost is zero and model memory goes back to the OS on exit.
+- An embedded request that gets no answer within `MACHINE_LEARNING_WORKER_TIMEOUT` (300 s, 0 turns it off) kills the ML process, so the next request starts a new one. Time spent downloading a model, reported by `/status`, does not count.
+
+### Interrupted jobs
+- A job that fails because ML crashed, timed out or was unreachable runs once more after 30 s (`retries`). Node never retries. Other failures stay in the failed list at once, as in Node.
+- Jobs left `active` by a server crash run again at the next start. After the third crash (`crashes`) the job is failed instead, so it cannot keep the server in a restart loop. A normal shutdown does not count.
+- Builds older than `0002_job_interruptions` refuse to start once it is applied. To go back, delete that row from `immich_rs.migrations` first. The two extra columns do not affect older builds, and upgrading again later works.
 
 ### Allocator
 Keep the `LD_PRELOAD` of libmimalloc with `MIMALLOC_PURGE_DELAY=0` from `server/bin/start.sh`. It covers Rust's system allocator and libvips's C allocations together.

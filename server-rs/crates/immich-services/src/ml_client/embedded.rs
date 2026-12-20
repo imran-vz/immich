@@ -8,6 +8,8 @@ use tokio::process::{Child, ChildStdin, Command};
 use super::MlError;
 
 const LOG_CONTEXT: &str = "MachineLearningRepository";
+const STATUS_TIMEOUT: Duration = Duration::from_secs(5);
+const STATUS_CHECKS_PER_LIMIT: u32 = 10;
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
 
 static GLOBAL: LazyLock<Option<Arc<EmbeddedMl>>> = LazyLock::new(|| {
@@ -33,6 +35,7 @@ struct Running {
 pub struct EmbeddedMl {
     ttl: Duration,
     poll: Duration,
+    limit: Duration,
     child: tokio::sync::Mutex<Option<Running>>,
     active: AtomicUsize,
     last_used: Mutex<Instant>,
@@ -49,6 +52,27 @@ pub struct Lease {
 impl Lease {
     pub fn url(&self) -> &str {
         &self.url
+    }
+
+    pub async fn within_limit<T>(&self, work: impl Future<Output = T>) -> Result<T, MlError> {
+        let limit = self.owner.limit;
+        if limit.is_zero() {
+            return Ok(work.await);
+        }
+        let mut work = std::pin::pin!(work);
+        let mut since = Instant::now();
+        loop {
+            let wait = limit / STATUS_CHECKS_PER_LIMIT;
+            if let Ok(done) = tokio::time::timeout(wait, work.as_mut()).await {
+                return Ok(done);
+            }
+            if self.owner.is_downloading(&self.url).await {
+                since = Instant::now();
+            } else if since.elapsed() >= limit {
+                self.owner.abandon(&self.url).await;
+                return Err(MlError::TimedOut(limit));
+            }
+        }
     }
 }
 
@@ -71,13 +95,15 @@ impl EmbeddedMl {
         Self::new(
             Duration::from_secs(seconds("MACHINE_LEARNING_MODEL_TTL", 300)),
             Duration::from_secs(seconds("MACHINE_LEARNING_MODEL_TTL_POLL_S", 10).max(1)),
+            Duration::from_secs(seconds("MACHINE_LEARNING_WORKER_TIMEOUT", 300)),
         )
     }
 
-    pub fn new(ttl: Duration, poll: Duration) -> Self {
+    pub fn new(ttl: Duration, poll: Duration, limit: Duration) -> Self {
         Self {
             ttl,
             poll,
+            limit,
             child: tokio::sync::Mutex::new(None),
             active: AtomicUsize::new(0),
             last_used: Mutex::new(Instant::now()),
@@ -134,7 +160,11 @@ impl EmbeddedMl {
             }
             *guard = None;
         }
-        let running = self.spawn().await?;
+        let running = self.spawn().await.map_err(|error| {
+            MlError::Response(format!(
+                "Unable to start embedded machine learning: {error}"
+            ))
+        })?;
         let url = running.url.clone();
         *guard = Some(running);
         drop(guard);
@@ -213,6 +243,34 @@ impl EmbeddedMl {
         });
     }
 
+    async fn is_downloading(&self, url: &str) -> bool {
+        let status = self
+            .http
+            .get(format!("{url}status"))
+            .timeout(STATUS_TIMEOUT)
+            .send()
+            .await;
+        match status {
+            Ok(response) => response
+                .json::<serde_json::Value>()
+                .await
+                .is_ok_and(|status| status["downloading"] == true),
+            Err(_) => false,
+        }
+    }
+
+    async fn abandon(&self, url: &str) {
+        let mut guard = self.child.lock().await;
+        if let Some(mut running) = guard.take_if(|running| running.url == url) {
+            tracing::warn!(
+                target: LOG_CONTEXT,
+                "Embedded machine learning did not answer within {} seconds; stopping it.",
+                self.limit.as_secs()
+            );
+            let _ = running.child.kill().await;
+        }
+    }
+
     pub async fn stop(&self) -> bool {
         let mut guard = self.child.lock().await;
         if self.active.load(Ordering::SeqCst) > 0 {
@@ -237,13 +295,48 @@ impl EmbeddedMl {
 
 #[cfg(test)]
 mod tests {
+    use axum::Router;
+    use axum::routing::{get, post};
+
     use super::*;
+
+    const LIMIT: Duration = Duration::from_millis(500);
+
+    async fn embedded_with(app: Router) -> Arc<EmbeddedMl> {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let url = format!("http://{}/", listener.local_addr().expect("address"));
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        let mut child = Command::new("sleep")
+            .arg("60")
+            .stdin(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .expect("child");
+        let stdin = child.stdin.take();
+        let embedded = EmbeddedMl::new(Duration::ZERO, Duration::from_secs(1), LIMIT);
+        *embedded.child.lock().await = Some(Running {
+            child,
+            url,
+            _stdin: stdin,
+        });
+        Arc::new(embedded)
+    }
+
+    fn status(downloading: bool) -> Router {
+        Router::new().route(
+            "/status",
+            get(move || async move { format!("{{\"downloading\":{downloading}}}") }),
+        )
+    }
 
     #[tokio::test]
     async fn idle_only_without_active_leases() {
         let embedded = Arc::new(EmbeddedMl::new(
             Duration::from_secs(1),
             Duration::from_secs(1),
+            LIMIT,
         ));
         assert!(embedded.idle_for().is_some());
         embedded.active.fetch_add(1, Ordering::SeqCst);
@@ -251,5 +344,53 @@ mod tests {
         embedded.active.fetch_sub(1, Ordering::SeqCst);
         assert!(!embedded.stop().await);
         assert!(!embedded.running().await);
+    }
+
+    #[tokio::test]
+    async fn a_frozen_process_is_stopped_after_the_limit() {
+        let embedded = embedded_with(status(false).route(
+            "/predict",
+            post(|| async {
+                tokio::time::sleep(Duration::from_secs(60)).await;
+            }),
+        ))
+        .await;
+        let lease = embedded.acquire().await.expect("lease");
+        let started = Instant::now();
+        let client = crate::ml_client::MlClient::new();
+        let error = client
+            .predict_embedded(
+                &lease,
+                &crate::ml_client::ModelPayload::Text("x".to_owned()),
+                &serde_json::json!({}),
+            )
+            .await
+            .expect_err("must time out");
+        assert!(matches!(error, MlError::TimedOut(LIMIT)), "{error:?}");
+        assert!(error.is_outage());
+        assert!(started.elapsed() >= LIMIT);
+        assert!(started.elapsed() < LIMIT * 6);
+        assert!(!embedded.running().await);
+    }
+
+    #[tokio::test]
+    async fn downloading_a_model_does_not_count_towards_the_limit() {
+        let embedded = embedded_with(status(true)).await;
+        let lease = embedded.acquire().await.expect("lease");
+        let result = lease
+            .within_limit(async {
+                tokio::time::sleep(LIMIT * 3).await;
+                "loaded"
+            })
+            .await;
+        assert_eq!(result.ok(), Some("loaded"));
+        assert!(embedded.running().await);
+    }
+
+    #[tokio::test]
+    async fn abandoning_an_old_process_leaves_its_replacement_alone() {
+        let embedded = embedded_with(status(false)).await;
+        embedded.abandon("http://127.0.0.1:1/").await;
+        assert!(embedded.running().await);
     }
 }
