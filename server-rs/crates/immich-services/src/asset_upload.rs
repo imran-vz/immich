@@ -262,6 +262,7 @@ async fn start(
     headers: &mut HeaderMap,
 ) -> ApiResult<UploadReply> {
     require_upload_access(Some(auth))?;
+    StorageCore::from_ctx(ctx).guard_write()?;
     let config = system_config::get_config(ctx, true).await?;
     set(headers, "upload-limit", &upload_limits(&config, None));
     if dto.is_resumable {
@@ -407,6 +408,7 @@ async fn resume(
     headers: &mut HeaderMap,
 ) -> ApiResult<UploadReply> {
     require_upload_access(Some(auth))?;
+    StorageCore::from_ctx(ctx).guard_write()?;
     let key = request_key(auth.user.id, id);
     abort_existing_request(&key);
     let request = add_request(key);
@@ -495,6 +497,7 @@ pub async fn upload_sidecar(
 
 async fn sidecar(ctx: &Ctx, auth: &Auth, id: Uuid, body: Body) -> ApiResult<UploadReply> {
     require_upload_access(Some(auth))?;
+    StorageCore::from_ctx(ctx).guard_write()?;
     let lock = lock(id).await;
     let Some(upload) = get_upload(ctx, auth, id).await? else {
         return Err(ApiError::not_found("Asset not found"));

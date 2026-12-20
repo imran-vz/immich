@@ -9,6 +9,7 @@ use uuid::Uuid;
 use super::storage::{FOLDER_PROFILE, get_filename_extension, get_folder_location, is_profile};
 use crate::ctx::Ctx;
 use crate::media::{self, image::DecodeOptions, image::Input};
+use crate::storage::StorageCore;
 
 const PROFILE_FIELD: &str = "file";
 
@@ -68,6 +69,7 @@ where
     };
     let boundary = multer::parse_boundary(content_type)
         .map_err(|_| ApiError::bad_request("Multipart: Boundary not found"))?;
+    StorageCore::from_ctx(ctx).guard_write()?;
     let mut multipart = multer::Multipart::new(stream, boundary);
     let mut body_filename: Option<String> = None;
     let mut uploaded: Option<String> = None;
@@ -135,6 +137,7 @@ pub async fn generate_profile_image(
     user_id: Uuid,
     input: &str,
 ) -> anyhow::Result<String> {
+    StorageCore::from_ctx(ctx).guard_write()?;
     let config = media::image_config(ctx)
         .await
         .map_err(|error| anyhow!("{error}"))?;

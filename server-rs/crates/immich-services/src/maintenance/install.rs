@@ -10,11 +10,12 @@ use crate::storage::{StorageCore, StorageFolder, node_path};
 
 const MARKER: &str = ".immich";
 
-async fn probe(path: &str) -> (bool, bool) {
+async fn probe(storage: &StorageCore, path: &str) -> (bool, bool) {
     if tokio::fs::read(path).await.is_err() {
         return (false, false);
     }
     let written = async {
+        storage.guard_write()?;
         let mut file = tokio::fs::OpenOptions::new().write(true).open(path).await?;
         file.write_all(chrono::Utc::now().timestamp_millis().to_string().as_bytes())
             .await?;
@@ -32,7 +33,7 @@ async fn detect_folder(
     let files = read_dir_sorted(&path)
         .await
         .map_err(|error| ApiError::from(BackupError::from_io(&error, "scandir", &path)))?;
-    let (readable, writable) = probe(&node_path::join([path.as_str(), MARKER])).await;
+    let (readable, writable) = probe(storage, &node_path::join([path.as_str(), MARKER])).await;
     Ok(MaintenanceDetectInstallStorageFolderDto {
         folder,
         readable,

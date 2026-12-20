@@ -29,6 +29,7 @@ use crate::auth::Auth;
 use crate::ctx::Ctx;
 use crate::jobs::{self, BaseJob, EntityJob, JobItem};
 use crate::resource::{self, ResourceEvent, paths};
+use crate::storage::StorageCore;
 use crate::websocket::ClientEvent;
 
 pub use mapper::{AssetResponseDto, MapAssetOptions, map_asset};
@@ -519,17 +520,12 @@ async fn copy_sidecar(
     let Some(source_path) = sidecar_path(source) else {
         return Ok(());
     };
+    let storage = StorageCore::from_ctx(ctx);
     if let Some(target_path) = sidecar_path(target) {
-        match tokio::fs::remove_file(target_path).await {
-            Ok(()) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                tracing::warn!("Unable to unlink missing file {target_path}");
-            }
-            Err(error) => return Err(error.into()),
-        }
+        storage.unlink(target_path).await?;
     }
     let destination = format!("{}.xmp", target.original_path);
-    tokio::fs::copy(source_path, &destination).await?;
+    storage.copy_file(source_path, &destination).await?;
     repo::upsert_file(
         &ctx.db.api,
         target.id,

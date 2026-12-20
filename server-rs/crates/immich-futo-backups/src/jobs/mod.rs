@@ -37,6 +37,7 @@ type Waiter = oneshot::Sender<FutoResult<Value>>;
 pub struct JobRuntime {
     running: Mutex<Option<Running>>,
     dispatching: Mutex<Option<Shared<BoxFuture<'static, ()>>>>,
+    dispatch_again: AtomicBool,
     stopped: AtomicBool,
     waiters: Mutex<HashMap<String, Vec<Waiter>>>,
     remote_progress: Mutex<HashMap<String, Value>>,
@@ -506,7 +507,11 @@ impl Orchestrator {
 
     pub fn jobs_dispatch(&self) {
         let mut dispatching = lock(&self.jobs.dispatching);
-        if dispatching.is_some() || self.jobs.stopped.load(Ordering::SeqCst) || !self.module_config.has_lock() {
+        if dispatching.is_some() {
+            self.jobs.dispatch_again.store(true, Ordering::SeqCst);
+            return;
+        }
+        if self.jobs.stopped.load(Ordering::SeqCst) || !self.module_config.has_lock() {
             return;
         }
         let (done_tx, done_rx) = oneshot::channel::<()>();
@@ -515,21 +520,31 @@ impl Orchestrator {
         drop(dispatching);
         let orchestrator = self.clone();
         tokio::spawn(async move {
-            while !orchestrator.jobs.stopped.load(Ordering::SeqCst) && orchestrator.module_config.has_lock() {
-                let job = match orchestrator.job_repo_claim().await {
-                    Ok(Some(job)) => job,
-                    Ok(None) => break,
-                    Err(error) => {
-                        tracing::error!(target: "Yucca/JobRepository", "Failed to claim a job {error}");
-                        break;
-                    }
-                };
-                orchestrator.publish(job_update_event(&job, job_fields(&job, &["start"])));
-                orchestrator.jobs_run(job).await;
+            loop {
+                orchestrator.jobs_drain_queue().await;
+                let mut dispatching = lock(&orchestrator.jobs.dispatching);
+                if !orchestrator.jobs.dispatch_again.swap(false, Ordering::SeqCst) {
+                    *dispatching = None;
+                    break;
+                }
             }
-            *lock(&orchestrator.jobs.dispatching) = None;
             let _ = done_tx.send(());
         });
+    }
+
+    async fn jobs_drain_queue(&self) {
+        while !self.jobs.stopped.load(Ordering::SeqCst) && self.module_config.has_lock() {
+            let job = match self.job_repo_claim().await {
+                Ok(Some(job)) => job,
+                Ok(None) => return,
+                Err(error) => {
+                    tracing::error!(target: "Yucca/JobRepository", "Failed to claim a job {error}");
+                    return;
+                }
+            };
+            self.publish(job_update_event(&job, job_fields(&job, &["start"])));
+            self.jobs_run(job).await;
+        }
     }
 
     async fn jobs_run(&self, job: Value) {

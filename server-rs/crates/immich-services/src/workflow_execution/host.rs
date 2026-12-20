@@ -20,7 +20,7 @@ const LOG_TARGET: &str = "WorkflowExecutionService";
 
 static JWT_SECRET: LazyLock<String> =
     LazyLock::new(|| immich_core::crypto::random_bytes_as_text(32));
-static HTTP: LazyLock<reqwest::Client> = LazyLock::new(reqwest::Client::new);
+static HTTP: LazyLock<reqwest::Client> = LazyLock::new(crate::http_client::with_default_timeouts);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HostFunction {

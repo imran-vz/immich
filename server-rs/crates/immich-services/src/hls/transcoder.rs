@@ -189,13 +189,10 @@ pub async fn shutdown(ctx: &Ctx) {
 }
 
 async fn remove_session_dir(ctx: &Ctx, owner_id: Uuid, session_id: Uuid) {
-    let dir = StorageCore::from_ctx(ctx).get_hls_session_folder(owner_id, session_id);
-    match tokio::fs::remove_dir_all(&dir).await {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => {
-            tracing::error!(target: LOG_TARGET, "Failed to remove session dir {dir}: {error}");
-        }
+    let storage = StorageCore::from_ctx(ctx);
+    let dir = storage.get_hls_session_folder(owner_id, session_id);
+    if let Err(error) = storage.unlink_dir(&dir, true, true).await {
+        tracing::error!(target: LOG_TARGET, "Failed to remove session dir {dir}: {error}");
     }
 }
 
@@ -399,12 +396,9 @@ async fn start_transcode(ctx: &Ctx, session_id: Uuid, variant_index: i64, start_
         return;
     };
 
-    let variant_dir = StorageCore::from_ctx(ctx).get_hls_variant_folder(
-        owner_id,
-        session_id,
-        variant_index as u32,
-    );
-    if let Err(error) = std::fs::create_dir_all(&variant_dir) {
+    let storage = StorageCore::from_ctx(ctx);
+    let variant_dir = storage.get_hls_variant_folder(owner_id, session_id, variant_index as u32);
+    if let Err(error) = storage.mkdir_sync(&variant_dir) {
         tracing::error!(target: LOG_TARGET, "Failed to create {variant_dir}: {error}");
         return;
     }
@@ -547,6 +541,7 @@ async fn start_transcode(ctx: &Ctx, session_id: Uuid, variant_index: i64, start_
             session_id,
             generation,
             variant_index,
+            variant_dir,
             asset_id,
             child,
             events: receiver,
@@ -559,6 +554,7 @@ struct Monitored {
     session_id: Uuid,
     generation: u64,
     variant_index: i64,
+    variant_dir: String,
     asset_id: Uuid,
     child: Child,
     events: mpsc::UnboundedReceiver<notify::Result<Event>>,
@@ -570,6 +566,7 @@ async fn monitor(ctx: Ctx, monitored: Monitored) {
         session_id,
         generation,
         variant_index,
+        variant_dir,
         asset_id,
         mut child,
         mut events,
@@ -589,6 +586,8 @@ async fn monitor(ctx: Ctx, monitored: Monitored) {
         }
     };
     drop(watcher);
+    let written = segments_in(Path::new(&variant_dir));
+    on_segments_written(session_id, generation, variant_index, written);
     let stderr = match stderr {
         Some(task) => task.await.unwrap_or_default(),
         None => String::new(),
@@ -636,6 +635,15 @@ fn segment_index(path: &Path) -> Option<i64> {
     captures.get(1)?.as_str().parse().ok()
 }
 
+fn segments_in(directory: &Path) -> Vec<i64> {
+    std::fs::read_dir(directory)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| segment_index(&entry.path()))
+        .collect()
+}
+
 fn on_fs_event(
     session_id: Uuid,
     generation: u64,
@@ -663,6 +671,10 @@ fn on_fs_event(
         .filter(|path| path.exists())
         .filter_map(|path| segment_index(path))
         .collect();
+    on_segments_written(session_id, generation, variant_index, indices);
+}
+
+fn on_segments_written(session_id: Uuid, generation: u64, variant_index: i64, indices: Vec<i64>) {
     if indices.is_empty() {
         return;
     }
@@ -702,5 +714,31 @@ fn on_fs_event(
     };
     for segment in completed {
         super::on_segment_result(session_id, variant_index, segment);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_only_finished_segments() -> std::io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("immich-hls-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&dir)?;
+        for name in [
+            "init.mp4",
+            "playlist.m3u8",
+            "seg_3.m4s",
+            "seg_4.m4s",
+            "seg_5.m4s.tmp",
+        ] {
+            std::fs::write(dir.join(name), b"")?;
+        }
+        let mut segments = segments_in(&dir);
+        segments.sort_unstable();
+        assert_eq!(segments, [3, 4]);
+        std::fs::remove_dir_all(&dir)?;
+        assert!(segments_in(&dir).is_empty());
+        Ok(())
     }
 }

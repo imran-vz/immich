@@ -185,6 +185,9 @@ pub async fn create_database_backup(
     filename_prefix: &str,
 ) -> Result<String, BackupError> {
     tracing::debug!(target: LOG_TARGET, "Database Backup Started");
+    StorageCore::from_ctx(ctx)
+        .guard_write()
+        .map_err(BackupError::from_display)?;
     let launch = build_postgres_launch_arguments(ctx, PgBin::PgDump, false).await?;
     tracing::info!(target: LOG_TARGET, "Database Backup Starting. Database Version: {}", launch.major);
 
@@ -208,7 +211,7 @@ pub async fn create_database_backup(
 
     if let Err(error) = result {
         tracing::error!(target: LOG_TARGET, "Database Backup Failure: {error}");
-        if let Err(unlink) = crate::integrity::unlink(&temporary_file_path).await {
+        if let Err(unlink) = crate::integrity::unlink(ctx, &temporary_file_path).await {
             tracing::error!(
                 target: LOG_TARGET,
                 "Failed to delete failed backup file: {}",
@@ -247,7 +250,7 @@ pub async fn cleanup_database_backups(ctx: &Ctx) -> ApiResult<()> {
 
     for file in &to_delete {
         let path = node_path::join([folder.as_str(), file.as_str()]);
-        crate::integrity::unlink(&path)
+        crate::integrity::unlink(ctx, &path)
             .await
             .map_err(|error| io_error(&error, "unlink", &path))?;
     }
@@ -338,7 +341,7 @@ pub async fn delete_backup(ctx: &Ctx, files: &[String]) -> ApiResult<()> {
     let deletions = files.iter().map(|filename| {
         let path = node_path::join([folder.as_str(), filename.as_str()]);
         async move {
-            crate::integrity::unlink(&path)
+            crate::integrity::unlink(ctx, &path)
                 .await
                 .map_err(|error| io_error(&error, "unlink", &path))
         }

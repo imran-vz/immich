@@ -172,12 +172,14 @@ async fn verify_new_path(
     new_path: &str,
     asset_info: Option<&AssetInfo>,
 ) -> ApiResult<bool> {
-    let old_stat = core.stat(old_path).await.map_err(io_error)?;
+    let old_size = match asset_info {
+        Some(info) => info.size_in_bytes,
+        None => {
+            let old_stat = core.stat(old_path).await.map_err(io_error)?;
+            i64::try_from(old_stat.len()).unwrap_or(i64::MAX)
+        }
+    };
     let new_stat = core.stat(new_path).await.map_err(io_error)?;
-    let old_size = asset_info.map_or_else(
-        || i64::try_from(old_stat.len()).unwrap_or(i64::MAX),
-        |info| info.size_in_bytes,
-    );
     let new_size = i64::try_from(new_stat.len()).unwrap_or(i64::MAX);
     tracing::debug!(target: LOG_TARGET, "File size check: {new_size} === {old_size}");
     if new_size != old_size {

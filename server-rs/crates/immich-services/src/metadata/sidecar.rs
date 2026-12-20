@@ -9,6 +9,7 @@ use super::service::{exiftool, sidecar_file};
 use super::vendored::luxon::{self, DateTime, Zone};
 use crate::ctx::Ctx;
 use crate::jobs::{self, BaseJob, EntityJob, JobItem, JobStatus};
+use crate::storage::StorageCore;
 
 const LOG_TARGET: &str = "MetadataService";
 const REPOSITORY_LOG_TARGET: &str = "MetadataRepository";
@@ -172,6 +173,7 @@ pub async fn handle_sidecar_write(ctx: &Ctx, data: &EntityJob) -> ApiResult<JobS
         return Ok(JobStatus::Skipped);
     }
 
+    StorageCore::from_ctx(ctx).guard_write()?;
     if let Err(error) = exiftool().write_tags(&sidecar_path, &tags).await {
         tracing::warn!(target: REPOSITORY_LOG_TARGET, "Error writing exif data ({sidecar_path}): {error}");
     }

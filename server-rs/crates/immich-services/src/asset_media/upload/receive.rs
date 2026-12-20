@@ -272,6 +272,7 @@ where
         original_name: String,
     ) -> Result<StoredFile, Failure> {
         require_upload_access(Some(self.auth))?;
+        self.storage.guard_write()?;
         let uuid = Uuid::new_v4();
         let folder = upload_folder(&self.storage, self.auth.user.id, uuid);
         if !self.storage.exists_sync(&folder) {

@@ -80,6 +80,7 @@ struct State {
 
 pub struct MlClient {
     http: reqwest::Client,
+    embedded_http: reqwest::Client,
     state: Mutex<State>,
 }
 
@@ -104,7 +105,8 @@ impl Default for MlClient {
 impl MlClient {
     pub fn new() -> Self {
         Self {
-            http: reqwest::Client::new(),
+            http: crate::http_client::with_default_timeouts(),
+            embedded_http: reqwest::Client::new(),
             state: Mutex::new(State::default()),
         }
     }
@@ -229,9 +231,9 @@ impl MlClient {
     pub async fn predict(&self, payload: &ModelPayload, request: &Value) -> Result<Value, MlError> {
         let entries = request.to_string();
         let embedded = embedded::lease().await?;
-        let urls = match &embedded {
-            Some(lease) => vec![lease.url().to_owned()],
-            None => self.ordered_urls()?,
+        let (http, urls) = match &embedded {
+            Some(lease) => (&self.embedded_http, vec![lease.url().to_owned()]),
+            None => (&self.http, self.ordered_urls()?),
         };
         for url in urls {
             let Some(target) = endpoint(&url, "predict") else {
@@ -239,8 +241,7 @@ impl MlClient {
                 self.set_healthy(&url, false);
                 continue;
             };
-            let result = self
-                .http
+            let result = http
                 .post(target)
                 .multipart(Self::form(payload, &entries))
                 .send()

@@ -457,7 +457,7 @@ async fn fetch_picture(url: &str) -> anyhow::Result<Vec<u8>> {
         return Ok(percent_encoding::percent_decode_str(data).collect());
     }
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-    let client = CLIENT.get_or_init(reqwest::Client::new);
+    let client = CLIENT.get_or_init(crate::http_client::with_default_timeouts);
     let response = client.get(url).send().await?;
     if !response.status().is_success() {
         return Err(anyhow::anyhow!(

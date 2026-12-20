@@ -19,6 +19,7 @@ pub mod asset_media;
 pub mod auth_flows;
 pub mod download;
 pub mod file_response;
+mod http_client;
 pub mod jobs;
 pub mod map;
 pub mod partner;

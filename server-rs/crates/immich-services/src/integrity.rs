@@ -25,7 +25,7 @@ use crate::auth::Auth;
 use crate::ctx::Ctx;
 use crate::file_response::{CacheControl, FileRequest, ImmichFileResponse, send_file};
 use crate::resource::{self, ResourceEvent, paths};
-use crate::storage::node_path;
+use crate::storage::{StorageCore, node_path};
 use crate::websocket::ClientEvent;
 
 pub(crate) const LOG_TARGET: &str = "IntegrityService";
@@ -210,15 +210,8 @@ pub(crate) fn trash_update() -> AssetUpdate {
     }
 }
 
-pub(crate) async fn unlink(path: &str) -> std::io::Result<()> {
-    match tokio::fs::remove_file(path).await {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            tracing::warn!(target: "StorageRepository", "File {path} does not exist.");
-            Ok(())
-        }
-        Err(error) => Err(error),
-    }
+pub(crate) async fn unlink(ctx: &Ctx, path: &str) -> std::io::Result<()> {
+    StorageCore::from_ctx(ctx).unlink(path).await
 }
 
 pub async fn delete_integrity_report(ctx: &Ctx, auth: &Auth, id: Uuid) -> ApiResult<()> {
@@ -250,7 +243,7 @@ pub async fn delete_integrity_report(ctx: &Ctx, auth: &Auth, id: Uuid) -> ApiRes
         let tracked =
             repo::get_tracked_paths(&ctx.db.api, std::slice::from_ref(&report.path)).await?;
         if tracked.is_empty() {
-            unlink(&report.path).await?;
+            unlink(ctx, &report.path).await?;
         }
         repo::delete_by_id(&ctx.db.api, id).await?;
     }

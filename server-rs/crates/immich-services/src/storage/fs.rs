@@ -17,12 +17,20 @@ pub struct DiskUsage {
     pub total: u64,
 }
 
+fn to_timespec(time: SystemTime) -> rustix::fs::Timespec {
+    let time = chrono::DateTime::<chrono::Utc>::from(time);
+    rustix::fs::Timespec {
+        tv_sec: time.timestamp(),
+        tv_nsec: time.timestamp_subsec_nanos().into(),
+    }
+}
+
 fn readonly_error() -> io::Error {
     io::Error::from(rustix::io::Errno::ROFS)
 }
 
 impl StorageCore {
-    fn guard_write(&self) -> io::Result<()> {
+    pub fn guard_write(&self) -> io::Result<()> {
         if self.is_readonly() {
             return Err(readonly_error());
         }
@@ -85,12 +93,16 @@ impl StorageCore {
         self.guard_write()?;
         let path = path.to_owned();
         tokio::task::spawn_blocking(move || {
-            let file = std::fs::File::options().write(true).open(&path)?;
-            file.set_times(
-                std::fs::FileTimes::new()
-                    .set_accessed(atime)
-                    .set_modified(mtime),
+            rustix::fs::utimensat(
+                rustix::fs::CWD,
+                &path,
+                &rustix::fs::Timestamps {
+                    last_access: to_timespec(atime),
+                    last_modification: to_timespec(mtime),
+                },
+                rustix::fs::AtFlags::empty(),
             )
+            .map_err(io::Error::from)
         })
         .await
         .map_err(io::Error::other)?
@@ -216,6 +228,26 @@ mod tests {
         assert!(Path::new(&thumbs).exists());
         assert!(!Path::new(&format!("{thumbs}/a")).exists());
         assert!(Path::new(&format!("{thumbs}/d/e/file")).exists());
+        std::fs::remove_dir_all(&root)
+    }
+
+    #[tokio::test]
+    async fn utimes_works_on_files_without_write_permission() -> io::Result<()> {
+        let root = scratch("utimes");
+        let core = StorageCore::new(&root);
+        core.mkdir_sync(&root)?;
+        let file = format!("{root}/a.jpg");
+        std::fs::write(&file, b"x")?;
+        let mut permissions = std::fs::metadata(&file)?.permissions();
+        permissions.set_readonly(true);
+        std::fs::set_permissions(&file, permissions)?;
+        for time in [
+            SystemTime::UNIX_EPOCH + std::time::Duration::from_millis(1_500),
+            SystemTime::UNIX_EPOCH - std::time::Duration::from_millis(1_500),
+        ] {
+            core.utimes(&file, time, time).await?;
+            assert_eq!(std::fs::metadata(&file)?.modified()?, time);
+        }
         std::fs::remove_dir_all(&root)
     }
 

@@ -793,7 +793,7 @@ async fn delete_reports(ctx: &Ctx, job: &IntegrityDeleteReportsJob) -> JobResult
                 .iter()
                 .filter(|report| !tracked.contains(&report.path))
                 .map(|report| async move {
-                    let _ = unlink(&report.path).await;
+                    let _ = unlink(ctx, &report.path).await;
                 }),
         )
         .await;

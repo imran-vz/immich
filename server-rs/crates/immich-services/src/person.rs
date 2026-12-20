@@ -24,6 +24,7 @@ use crate::auth::Auth;
 use crate::ctx::Ctx;
 use crate::jobs::{self, JobItem, PersonJob};
 use crate::resource::{self, ResourceEvent, paths};
+use crate::storage::StorageCore;
 
 pub use mapper::{
     BulkIdResponseDto, PeopleResponseDto, PersonResponseDto, PersonStatisticsResponseDto,
@@ -83,17 +84,6 @@ pub async fn create_new_feature_photo(ctx: &Ctx, people: &[PersonId]) -> ApiResu
     jobs::queue_all(ctx, items).await
 }
 
-pub async fn unlink(path: &str) -> ApiResult<()> {
-    match tokio::fs::remove_file(path).await {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            tracing::warn!("File {path} does not exist.");
-            Ok(())
-        }
-        Err(error) => Err(ApiError::internal(error)),
-    }
-}
-
 pub async fn remove_all_person_groups(
     ctx: &Ctx,
     person_group_ids: &[Uuid],
@@ -103,8 +93,13 @@ pub async fn remove_all_person_groups(
         return Ok(());
     }
     let people = repo::delete(&ctx.db.api, person_group_ids, owner_id).await?;
-    futures::future::try_join_all(people.iter().map(|person| unlink(&person.thumbnail_path)))
-        .await?;
+    let storage = StorageCore::from_ctx(ctx);
+    futures::future::try_join_all(
+        people
+            .iter()
+            .map(|person| storage.unlink(&person.thumbnail_path)),
+    )
+    .await?;
     tracing::debug!("Deleted {} people", person_group_ids.len());
     Ok(())
 }

@@ -3,6 +3,7 @@ use std::process::{ExitStatus, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
+use futures::TryFutureExt;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::process::{Child, Command};
 use tokio::sync::mpsc;
@@ -132,6 +133,14 @@ async fn pump(
     Ok(())
 }
 
+async fn write_output(
+    mut source: impl AsyncRead + Unpin,
+    sink: &mut (impl AsyncWrite + Unpin),
+) -> std::io::Result<()> {
+    tokio::io::copy(&mut source, sink).await?;
+    sink.flush().await
+}
+
 pub async fn dump_to_file(
     launch: &PgLaunch,
     compression: &Compression,
@@ -147,7 +156,7 @@ pub async fn dump_to_file(
         .stdout(Stdio::piped());
     let mut gzip = spawn(gzip, &compression.command)?;
 
-    let file = tokio::fs::File::create(path)
+    let mut file = tokio::fs::File::create(path)
         .await
         .map_err(|error| BackupError::from_io(&error, "open", path))?;
 
@@ -159,9 +168,14 @@ pub async fn dump_to_file(
         ));
     };
 
+    let output = async {
+        write_output(gzip_out, &mut file).await?;
+        file.sync_all().await
+    };
+
     tokio::try_join!(
         pump(dump_out, gzip_in),
-        pump(gzip_out, file),
+        output.map_err(|error| BackupError::from_io(&error, "write", path)),
         wait(pg_dump, &launch.bin),
         wait(gzip, &compression.command),
     )?;
@@ -294,4 +308,20 @@ where
     };
     reader.abort();
     result.map(|()| progress)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn output_write_failures_are_reported() {
+        let mut written = Vec::new();
+        assert!(write_output(&b"dump"[..], &mut written).await.is_ok());
+        assert_eq!(written, b"dump");
+
+        let (mut sink, peer) = tokio::io::duplex(1);
+        drop(peer);
+        assert!(write_output(&b"dump"[..], &mut sink).await.is_err());
+    }
 }

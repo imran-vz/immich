@@ -6,7 +6,7 @@ use tokio::io::AsyncWriteExt;
 use super::names::is_valid_database_backup_name;
 use super::{INVALID_BACKUP_NAME, backups_folder};
 use crate::ctx::Ctx;
-use crate::storage::node_path;
+use crate::storage::{StorageCore, node_path};
 
 const FILE_FIELD: &str = "file";
 
@@ -67,6 +67,7 @@ where
         return Err(missing());
     };
     let boundary = crate::asset_media::upload::receive::check_request(content_type.as_bytes())?;
+    StorageCore::from_ctx(ctx).guard_write()?;
     let mut multipart = multer::Multipart::new(body, boundary);
     let folder = backups_folder(ctx);
     let mut received: Option<(String, Partial)> = None;

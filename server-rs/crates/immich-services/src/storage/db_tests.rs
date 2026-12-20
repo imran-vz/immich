@@ -6,7 +6,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::bootstrap::bootstrap_with;
-use super::moves::{MoveRequest, move_file};
+use super::moves::{AssetInfo, MoveRequest, move_file};
 use super::{PathType, StorageCore, StorageFolder};
 use crate::jobs::runtime::tests::TestDb;
 
@@ -107,6 +107,45 @@ async fn move_file_renames_and_recovers_incomplete_moves() {
     assert!(move_file(ctx, &core, missing.as_request()).await.is_ok());
     let leftover = move_history::get_by_entity(&ctx.db.api, entity, "profile").await;
     assert!(leftover.is_ok_and(|row| row.is_some()));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[tokio::test]
+async fn move_file_finishes_when_only_the_new_file_is_left() {
+    let Some(db) = TestDb::create("c6_move_recover", true).await else {
+        return;
+    };
+    let ctx = &db.ctx;
+    let root = scratch();
+    let core = StorageCore::new(&root);
+    let entity = Uuid::new_v4();
+    let old_path = format!("{root}/old/a.jpg");
+    let new_path = format!("{root}/new/a.jpg");
+    assert!(core.ensure_folders(&new_path).is_ok());
+    assert!(std::fs::write(&new_path, b"hello").is_ok());
+    let created = move_history::create(&ctx.db.api, entity, "original", &old_path, &new_path).await;
+    assert!(created.is_ok());
+
+    let moved = move_file(
+        ctx,
+        &core,
+        MoveRequest {
+            entity_id: entity,
+            owner_id: None,
+            path_type: PathType::Original,
+            old_path: Some(&old_path),
+            new_path: &new_path,
+            asset_info: Some(AssetInfo {
+                size_in_bytes: 5,
+                checksum: immich_core::crypto::hash_sha1("hello").to_vec(),
+            }),
+        },
+    )
+    .await;
+    assert!(moved.is_ok(), "{:?}", moved.err());
+    assert!(Path::new(&new_path).exists());
+    let pending = move_history::get_by_entity(&ctx.db.api, entity, "original").await;
+    assert!(pending.is_ok_and(|row| row.is_none()));
     let _ = std::fs::remove_dir_all(&root);
 }
 

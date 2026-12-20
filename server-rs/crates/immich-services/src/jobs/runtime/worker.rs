@@ -213,17 +213,27 @@ async fn execute(shared: Arc<Shared>, row: JobRow) {
     immich_core::telemetry::on_job_start(&row.queue);
     let outcome = run(&shared, &row).await;
     immich_core::telemetry::on_job_complete(&row.queue);
-    let result = match outcome {
+    let failure = match outcome {
         Ok(status) => {
             tracing::trace!(target: LOG_TARGET, "Job {} ({}) finished: {}", row.name, row.id, status.as_str());
-            job_repo::complete(pool, row.id).await
+            None
         }
         Err(message) => {
             tracing::error!(target: "JobService", "Unable to run job handler ({}): {message}", row.name);
-            job_repo::fail(pool, row.id, &message).await
+            Some(message.replace('\0', ""))
         }
     };
-    if let Err(error) = result {
-        tracing::error!(target: LOG_TARGET, "Unable to record result of job {} ({}): {error}", row.name, row.id);
+    let mut failures = 0u32;
+    loop {
+        let recorded = match &failure {
+            None => job_repo::complete(pool, row.id).await,
+            Some(message) => job_repo::fail(pool, row.id, message).await,
+        };
+        let Err(error) = recorded else {
+            return;
+        };
+        failures = failures.saturating_add(1);
+        tracing::error!(target: LOG_TARGET, "Unable to record result of job {} ({}), retrying: {error}", row.name, row.id);
+        tokio::time::sleep(backoff(failures)).await;
     }
 }

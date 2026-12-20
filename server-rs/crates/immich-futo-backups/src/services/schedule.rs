@@ -20,6 +20,7 @@ use crate::jobs::state::{RESUME_HISTORY_LIMIT, get_resume_delay};
 use crate::js;
 
 const SCHEDULE_REPORT_RETRY: Duration = Duration::from_millis(15 * 60_000);
+const CRON_MAX_SLEEP: Duration = Duration::from_secs(60);
 const MAX_REPORTED_SCHEDULES: usize = 32;
 const INTERVAL_SAMPLE_RUNS: i64 = 8;
 
@@ -88,6 +89,15 @@ fn next_occurrence(cron: &Cron, from: DateTime<Utc>) -> Option<DateTime<Utc>> {
     cron.find_next_occurrence(&from.with_timezone(&tz), false)
         .ok()
         .map(|next| next.with_timezone(&Utc))
+}
+
+async fn sleep_until(target: DateTime<Utc>) {
+    while let Ok(remaining) = (target - Utc::now()).to_std() {
+        if remaining.is_zero() {
+            return;
+        }
+        tokio::time::sleep(remaining.min(CRON_MAX_SLEEP)).await;
+    }
 }
 
 fn average_interval(expression: &str) -> f64 {
@@ -597,21 +607,33 @@ impl Orchestrator {
         let weak = self.downgrade();
         let id = id.to_owned();
         tokio::spawn(async move {
+            let mut last: Option<DateTime<Utc>> = None;
             loop {
-                let Some(next) = next_occurrence(&cron, Utc::now()) else {
+                let now = Utc::now();
+                let from = last.filter(|last| *last > now).unwrap_or(now);
+                let Some(next) = next_occurrence(&cron, from) else {
                     return;
                 };
-                let wait = (next - Utc::now()).to_std().unwrap_or_default();
-                tokio::time::sleep(wait).await;
+                sleep_until(next).await;
+                last = Some(next);
                 if !active.load(Ordering::SeqCst) {
                     continue;
                 }
                 let Some(orchestrator) = Orchestrator::upgrade(&weak) else {
                     return;
                 };
-                if let Err(error) = orchestrator.run_schedule(&id).await {
-                    tracing::error!(target: "Yucca/ScheduleService", "Schedule {id} failed {error}");
-                }
+                let id = id.clone();
+                tokio::spawn(async move {
+                    let shutdown = orchestrator.shutdown.clone();
+                    tokio::select! {
+                        () = shutdown.cancelled() => {}
+                        result = orchestrator.run_schedule(&id) => {
+                            if let Err(error) = result {
+                                tracing::error!(target: "Yucca/ScheduleService", "Schedule {id} failed {error}");
+                            }
+                        }
+                    }
+                });
             }
         })
     }
