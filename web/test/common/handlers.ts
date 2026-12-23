@@ -59,7 +59,11 @@ export const createHandlers = (data: MockData): Handlers => {
     getMyPreferences: () => ({ json: data.getPreferences() }),
     updateMyPreferences: ({ body }) => ({ json: data.updatePreferences(body) }),
     getAuthStatus: () => ({ json: data.getAuthStatus() }),
-    login: () => ({ status: 201, json: data.loginResponse() }),
+    login: () => ({
+      status: 201,
+      json: data.loginResponse(),
+      headers: { 'Set-Cookie': 'immich_is_authenticated=true; Path=/' },
+    }),
     logout: () => ({ json: { successful: true, redirectUri: '/auth/login' } }),
     signUpAdmin: ({ body }) => ({ status: 201, json: data.signUpAdmin(body) }),
     changePassword: () => ({ json: data.changePassword() }),
@@ -367,6 +371,7 @@ export const createHandlers = (data: MockData): Handlers => {
       data.removeUserFromAlbum(params.id, params.userId) ? { status: 204 } : notFound,
     updateAlbumUser: ({ params, body }) =>
       data.updateAlbumUser(params.id, params.userId, body.role) ? { status: 200 } : notFound,
+    getAlbumContributions: ({ params }) => ({ json: data.albumContributions(params.id) }),
     getAlbumMapMarkers: ({ params }) => ({ json: data.mapMarkers(params.id) }),
     getMapMarkers: () => ({ json: data.mapMarkers() }),
     reverseGeocode: () => ({ json: [] }),
