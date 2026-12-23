@@ -363,6 +363,17 @@ pub async fn get_billing(options: &ApiOptions) -> FutoResult<Value> {
     call(options, Method::GET, "/api/billing", None, Kind::Json).await
 }
 
+pub async fn get_billing_pricing(options: &ApiOptions) -> FutoResult<Value> {
+    call(
+        options,
+        Method::GET,
+        "/api/billing/pricing",
+        None,
+        Kind::Json,
+    )
+    .await
+}
+
 pub async fn get_billing_countries(options: &ApiOptions) -> FutoResult<Value> {
     call(
         options,

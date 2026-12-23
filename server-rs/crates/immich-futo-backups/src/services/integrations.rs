@@ -14,6 +14,14 @@ pub struct IntegrationsState {
     configuring: AtomicBool,
 }
 
+struct HeldLock<'a>(&'a AtomicBool);
+
+impl Drop for HeldLock<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
 fn string_list(value: Option<&Value>) -> Vec<String> {
     value
         .and_then(Value::as_array)
@@ -173,14 +181,18 @@ impl Orchestrator {
         {
             return Err(FutoError::not_found("Specified repository does not exist"));
         }
+        self.with_immich_integration_lock(self.configure_immich_integration_locked(dto, &immich))
+            .await
+    }
+
+    pub async fn with_immich_integration_lock<T>(&self, work: impl Future<Output = FutoResult<T>>) -> FutoResult<T> {
         if self.integrations.configuring.swap(true, Ordering::SeqCst) {
             return Err(FutoError::internal_exception(
                 "Lock Symbol(ImmichIntegrationConfig) is already held",
             ));
         }
-        let result = self.configure_immich_integration_locked(dto, &immich).await;
-        self.integrations.configuring.store(false, Ordering::SeqCst);
-        result
+        let _held = HeldLock(&self.integrations.configuring);
+        work.await
     }
 
     async fn configure_immich_integration_locked(&self, dto: &Value, immich: &ImmichIntegration) -> FutoResult<Value> {

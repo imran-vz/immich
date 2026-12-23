@@ -497,6 +497,13 @@ pub struct AdminOnboardingUpdateDto {
     pub is_onboarded: bool,
 }
 #[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub struct AlbumContributionResponseDto {
+    #[serde(rename = "assetCount")]
+    pub asset_count: i64,
+    #[serde(rename = "userId")]
+    pub user_id: ::uuid::Uuid,
+}
+#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub struct AlbumResponseDto {
     #[serde(rename = "albumName")]
     pub album_name: String,

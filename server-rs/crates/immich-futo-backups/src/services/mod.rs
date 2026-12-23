@@ -5,3 +5,6 @@ pub mod integrations;
 pub mod onboarding;
 pub mod repository;
 pub mod schedule;
+
+#[cfg(test)]
+mod backend_tests;

@@ -538,7 +538,7 @@ impl Orchestrator {
                 Ok(Some(job)) => job,
                 Ok(None) => return,
                 Err(error) => {
-                    tracing::error!(target: "Yucca/JobRepository", "Failed to claim a job {error}");
+                    tracing::error!(target: "Yucca/JobRepository", "Failed to dispatch jobs: {error}");
                     return;
                 }
             };

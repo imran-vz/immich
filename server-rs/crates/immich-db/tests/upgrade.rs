@@ -27,6 +27,7 @@ const NODE_SOURCES: &[(&str, &str)] = node_sources![
     "1797011494026-AddAssetVideoTimeBaseNum",
     "1797014469784-CreateAssetUploadTable",
     "1797515777101-RemoveAssetReplacePermission",
+    "1797803890000-NullNonPositiveDimensions",
 ];
 
 const SNAPSHOT_QUERIES: &[&str] = &[
@@ -40,6 +41,8 @@ const SNAPSHOT_QUERIES: &[&str] = &[
     "SELECT key || ' ' || value::text FROM system_metadata ORDER BY 1",
     "SELECT name FROM kysely_migrations ORDER BY 1",
 ];
+
+type Dimensions = (Option<i32>, Option<i32>, Option<i32>, Option<i32>);
 
 struct Scratch {
     admin_url: String,
@@ -183,7 +186,15 @@ async fn seed_v342_data(scratch: &Scratch) {
             "INSERT INTO cluster_group (id) VALUES ('00000000-0000-4000-8000-000000000003');
              INSERT INTO \"user\" (id, email, name, \"clusterGroupId\") VALUES ('00000000-0000-4000-8000-000000000001', 'admin@example.com', 'admin', '00000000-0000-4000-8000-000000000003');
              INSERT INTO api_key (id, name, key, \"userId\", permissions) VALUES ('00000000-0000-4000-8000-000000000002', 'k', '\\x01', '00000000-0000-4000-8000-000000000001', '{asset.read,asset.replace}');
-             INSERT INTO system_metadata (key, value) VALUES ('system-config', '{\"backup\":{\"beta\":{\"enabled\":true},\"database\":{\"enabled\":true}}}');",
+             INSERT INTO system_metadata (key, value) VALUES ('system-config', '{\"backup\":{\"beta\":{\"enabled\":true},\"database\":{\"enabled\":true}}}');
+             INSERT INTO asset (id, \"ownerId\", type, \"originalPath\", \"fileCreatedAt\", \"fileModifiedAt\", checksum, \"originalFileName\", \"localDateTime\", \"checksumAlgorithm\", width, height) VALUES
+               ('00000000-0000-4000-8000-000000000011', '00000000-0000-4000-8000-000000000001', 'IMAGE', '/a.jpg', now(), now(), '\\x11', 'a.jpg', now(), 'sha1', 0, -1),
+               ('00000000-0000-4000-8000-000000000012', '00000000-0000-4000-8000-000000000001', 'IMAGE', '/b.jpg', now(), now(), '\\x12', 'b.jpg', now(), 'sha1', 1000, 2000),
+               ('00000000-0000-4000-8000-000000000013', '00000000-0000-4000-8000-000000000001', 'IMAGE', '/c.jpg', now(), now(), '\\x13', 'c.jpg', now(), 'sha1', -5, 300);
+             INSERT INTO asset_exif (\"assetId\", \"exifImageWidth\", \"exifImageHeight\") VALUES
+               ('00000000-0000-4000-8000-000000000011', -1, 0),
+               ('00000000-0000-4000-8000-000000000012', 1000, 2000),
+               ('00000000-0000-4000-8000-000000000013', 400, -7);",
         )
         .await;
 }
@@ -260,6 +271,20 @@ async fn upgrades_a_v342_database_like_node() {
             .await
             .unwrap_or_default();
     assert_eq!(permissions, vec!["asset.read".to_owned()]);
+    let dimensions: Vec<Dimensions> = sqlx::query_as(
+        "SELECT a.width, a.height, e.\"exifImageWidth\", e.\"exifImageHeight\" FROM asset a JOIN asset_exif e ON e.\"assetId\" = a.id ORDER BY a.id",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap_or_default();
+    assert_eq!(
+        dimensions,
+        vec![
+            (None, None, None, None),
+            (Some(1000), Some(2000), Some(1000), Some(2000)),
+            (None, Some(300), Some(400), None),
+        ]
+    );
     let lock_rows: Vec<(String, i32)> =
         sqlx::query_as("SELECT id, is_locked FROM kysely_migrations_lock")
             .fetch_all(pool)

@@ -1,11 +1,13 @@
 use futures::future::BoxFuture;
 use http::Method;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::Orchestrator;
 use crate::backends::YuccaBackend;
+use crate::cloud::client::{self, ApiOptions};
 use crate::error::{FutoError, FutoResult};
 use crate::http::{HandlerResult, HttpRequest, Reply, Route, route};
+use crate::js;
 
 #[derive(Clone, Copy)]
 pub enum BillingCall {
@@ -33,6 +35,20 @@ async fn call(backend: &YuccaBackend, call: BillingCall, body: &Value) -> FutoRe
 }
 
 impl Orchestrator {
+    pub async fn billing_pricing(&self) -> FutoResult<Value> {
+        let web_url = match self.cloud_yucca_backend().await? {
+            Some(cloud) => cloud.backend.get_base_url().await?,
+            None => self.well_known.get_base_url().await?,
+        };
+        let pricing = client::get_billing_pricing(&ApiOptions::new(web_url.clone())).await?;
+        let mut result = Value::Object(Map::new());
+        js::spread(&mut result, &pricing);
+        if let Some(object) = result.as_object_mut() {
+            object.insert("webUrl".to_owned(), Value::String(web_url));
+        }
+        Ok(result)
+    }
+
     pub async fn billing_proxy(
         &self,
         billing_call: BillingCall,
@@ -60,6 +76,10 @@ async fn handle(request: &mut HttpRequest, billing_call: BillingCall) -> Handler
 
 fn get_billing(request: &mut HttpRequest) -> BoxFuture<'_, HandlerResult> {
     Box::pin(handle(request, BillingCall::Get))
+}
+
+fn get_billing_pricing(request: &mut HttpRequest) -> BoxFuture<'_, HandlerResult> {
+    Box::pin(async move { Ok(Reply::Json(request.orchestrator.billing_pricing().await?)) })
 }
 
 fn get_billing_countries(request: &mut HttpRequest) -> BoxFuture<'_, HandlerResult> {
@@ -97,6 +117,12 @@ pub fn routes() -> Vec<Route> {
             "/futo-backups/backend/billing",
             "getBilling",
             get_billing,
+        ),
+        route(
+            Method::GET,
+            "/futo-backups/backend/billing/pricing",
+            "getBillingPricing",
+            get_billing_pricing,
         ),
         route(
             Method::GET,

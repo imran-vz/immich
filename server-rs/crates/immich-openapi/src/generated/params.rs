@@ -1686,6 +1686,47 @@ impl AddAssetsToAlbumRequest {
         Ok(Self { params, body })
     }
 }
+static GET_ALBUM_CONTRIBUTIONS_PATH: crate::zod::ObjectNode = crate::zod::ObjectNode {
+    name: "getAlbumContributions.path",
+    fields: &[crate::zod::Field {
+        name: "id",
+        node: crate::zod::Node::String(&crate::zod::StringNode {
+            format: crate::zod::StringFormat::Uuid,
+            pattern: Some(&PATTERN_0),
+            min_length: None,
+            max_length: None,
+            type_message: crate::zod::Message::Default,
+            format_message: crate::zod::Message::Default,
+        }),
+        optional: false,
+        default: None,
+        check: None,
+    }],
+    unknown: crate::zod::Unknown::Strip,
+    refine: None,
+};
+static GET_ALBUM_CONTRIBUTIONS_PARAMS: crate::zod::ParamsSpec = crate::zod::ParamsSpec {
+    path: Some(&GET_ALBUM_CONTRIBUTIONS_PATH),
+    query: None,
+    headers: None,
+    passthrough: &[],
+    order: &[crate::zod::ParamSource::Path],
+};
+#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub struct GetAlbumContributionsParams {
+    #[serde(rename = "id")]
+    pub id: ::uuid::Uuid,
+}
+impl GetAlbumContributionsParams {
+    pub fn parse(
+        path: &[(String, String)],
+        query: &[(String, String)],
+    ) -> Result<Self, Vec<crate::ValidationIssue>> {
+        let value = crate::zod::parse_params(&GET_ALBUM_CONTRIBUTIONS_PARAMS, path, query)?;
+        let parsed: Self = crate::zod::deserialize(value)?;
+        Ok(parsed)
+    }
+}
 static GET_ALBUM_MAP_MARKERS_PATH: crate::zod::ObjectNode = crate::zod::ObjectNode {
     name: "getAlbumMapMarkers.path",
     fields: &[crate::zod::Field {
@@ -10806,6 +10847,9 @@ pub fn validate_request(
         }
         crate::generated::ops::OperationId::AddAssetsToAlbum => {
             AddAssetsToAlbumRequest::parse(path, query, body).map(|_| ())
+        }
+        crate::generated::ops::OperationId::GetAlbumContributions => {
+            GetAlbumContributionsParams::parse(path, query).map(|_| ())
         }
         crate::generated::ops::OperationId::GetAlbumMapMarkers => {
             GetAlbumMapMarkersParams::parse(path, query).map(|_| ())

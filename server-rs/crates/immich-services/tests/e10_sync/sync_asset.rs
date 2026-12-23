@@ -7,7 +7,9 @@ const TYPES: &[SyncRequestType] = &[SyncRequestType::AssetsV2];
 
 #[tokio::test]
 async fn should_detect_and_sync_the_first_asset() {
-    let Some(t) = SyncTest::new().await else { return };
+    let Some(t) = SyncTest::new().await else {
+        return;
+    };
     let checksum = "1115vHcVkZzNp3Q9G+FEA0nu6zUbGb4Tj4UOXkN0wRA=";
     let thumbhash = "2225vHcVkZzNp3Q9G+FEA0nu6zUbGb4Tj4UOXkN0wRA=";
     let date = now_iso();
@@ -98,11 +100,16 @@ async fn should_detect_and_sync_the_first_asset() {
 
 #[tokio::test]
 async fn should_detect_and_sync_a_deleted_asset() {
-    let Some(t) = SyncTest::new().await else { return };
+    let Some(t) = SyncTest::new().await else {
+        return;
+    };
     let (auth, user, _) = t.new_sync_auth_user().await;
     let asset = t.new_asset(json!({ "ownerId": id(&user) })).await;
-    t.exec(&format!("delete from \"asset\" where \"id\" = '{}'", id(&asset)))
-        .await;
+    t.exec(&format!(
+        "delete from \"asset\" where \"id\" = '{}'",
+        id(&asset)
+    ))
+    .await;
 
     let response = t.sync_stream(&auth, TYPES).await;
     crate::common::assert_matches(
@@ -120,7 +127,9 @@ async fn should_detect_and_sync_a_deleted_asset() {
 
 #[tokio::test]
 async fn should_not_sync_an_asset_or_asset_delete_for_an_unrelated_user() {
-    let Some(t) = SyncTest::new().await else { return };
+    let Some(t) = SyncTest::new().await else {
+        return;
+    };
     let (auth, _, _) = t.new_sync_auth_user().await;
     let user2 = t.new_user(json!({})).await;
     let session = t.new_session(id(&user2)).await;
@@ -136,8 +145,11 @@ async fn should_not_sync_an_asset_or_asset_delete_for_an_unrelated_user() {
     );
     t.assert_sync_is_complete(&auth, TYPES).await;
 
-    t.exec(&format!("delete from \"asset\" where \"id\" = '{}'", id(&asset)))
-        .await;
+    t.exec(&format!(
+        "delete from \"asset\" where \"id\" = '{}'",
+        id(&asset)
+    ))
+    .await;
     crate::common::assert_matches(
         &t.sync_stream(&auth2, TYPES).await,
         &[

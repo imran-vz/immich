@@ -133,24 +133,36 @@ impl Orchestrator {
     }
 
     pub async fn get_backend_references(&self, id: &str) -> FutoResult<Value> {
-        let (_, _, references) = self.collect_references(id).await?;
+        let (_, _, references, _) = self.collect_references(id).await?;
         Ok(references)
     }
 
     pub async fn delete_backend(&self, id: &str, dto: &Value, session: Option<&Value>) -> FutoResult<()> {
-        let (backend, repositories, references) = self.collect_references(id).await?;
+        self.with_immich_integration_lock(self.delete_backend_locked(id, dto, session))
+            .await
+    }
+
+    async fn delete_backend_locked(&self, id: &str, dto: &Value, session: Option<&Value>) -> FutoResult<()> {
+        let (backend, repositories, references, integration) = self.collect_references(id).await?;
         let delete_data = dto.get("deleteData").is_some_and(js::truthy);
         let detach_schedules = dto.get("detachSchedules").is_some_and(js::truthy);
+        let detach_immich_integration = dto.get("detachImmichIntegration").is_some_and(js::truthy);
         if backend.is_yucca() && session.and_then(|session| session.get("apiKeyId")).is_some_and(js::truthy) {
             return Err(FutoError::forbidden(
                 "Sign in to FUTO Backups to unlink the account; an API key cannot",
             ));
         }
-        if references.get("immichIntegration") == Some(&Value::Bool(true)) {
+        let references_immich_integration = references.get("immichIntegration") == Some(&Value::Bool(true));
+        if references_immich_integration && !detach_immich_integration {
             return Err(FutoError::conflict(
                 "The Immich integration backs up to this backend; move it to another backend first",
             ));
         }
+        let immich_schedule_id = integration
+            .as_ref()
+            .filter(|_| references_immich_integration)
+            .and_then(|integration| integration.get("scheduleId"))
+            .cloned();
         let schedules = references
             .get("schedules")
             .and_then(Value::as_array)
@@ -173,6 +185,11 @@ impl Orchestrator {
             return Err(FutoError::conflict(
                 "A restore from this backend is in progress; wait for it to finish",
             ));
+        }
+        if let Some(schedule_id) = immich_schedule_id.as_ref().filter(|schedule_id| js::truthy(schedule_id)) {
+            self.integration_immich_delete().await?;
+            self.remove_schedule(&js::to_string(schedule_id)).await?;
+            self.publish(json!({ "type": "IntegrationUpdate", "integrations": self.get_integrations_config().await? }));
         }
         let repository_ids: Vec<String> = repositories
             .iter()
@@ -219,6 +236,7 @@ impl Orchestrator {
                 "backendId": id,
                 "repositories": repositories.len(),
                 "detachedSchedules": schedules.len(),
+                "detachedImmichIntegration": immich_schedule_id.is_some(),
                 "deleteData": dto.get("deleteData"),
             }),
         );
@@ -226,7 +244,7 @@ impl Orchestrator {
         Ok(())
     }
 
-    async fn collect_references(&self, id: &str) -> FutoResult<(Backend, Vec<Value>, Value)> {
+    async fn collect_references(&self, id: &str) -> FutoResult<(Backend, Vec<Value>, Value, Option<Value>)> {
         let row = self
             .backend_repo_get(id)
             .await?
@@ -237,12 +255,16 @@ impl Orchestrator {
             .iter()
             .filter_map(|repository| js::get_str(repository, "id").map(str::to_owned))
             .collect();
-        let schedules = self.schedule_repo_get_by_repositories(&repository_ids).await?;
+        let mut schedules = self.schedule_repo_get_by_repositories(&repository_ids).await?;
         let integration = self.integration_immich_get().await?;
         let immich_integration = integration
             .as_ref()
             .and_then(|integration| js::get_str(integration, "id"))
             .is_some_and(|integration_id| repository_ids.iter().any(|id| id == integration_id));
+        if immich_integration {
+            let integration_schedule = integration.as_ref().and_then(|integration| integration.get("scheduleId"));
+            schedules.retain(|schedule| schedule.get("id") != integration_schedule);
+        }
         let references = json!({
             "repositories": repositories
                 .iter()
@@ -255,6 +277,6 @@ impl Orchestrator {
             "immichIntegration": immich_integration,
             "canDeleteData": backend.is_delete_capable(),
         });
-        Ok((backend, repositories, references))
+        Ok((backend, repositories, references, integration))
     }
 }

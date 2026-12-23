@@ -33,8 +33,8 @@ pub const POSTGRES_VERSION_RANGE: VersionRange = VersionRange {
     max_exclusive: None,
 };
 pub const VECTORCHORD_VERSION_RANGE: VersionRange = VersionRange {
-    text: ">=0.3 <2",
-    min: (0, 3, 0),
+    text: ">=0.4 <2",
+    min: (0, 4, 0),
     max_exclusive: Some((2, 0, 0)),
 };
 pub const VECTOR_VERSION_RANGE: VersionRange = VersionRange {
@@ -562,10 +562,10 @@ mod tests {
 
     #[test]
     fn version_ranges_match_node_semver() {
-        assert!(VECTORCHORD_VERSION_RANGE.satisfies(&Version::new(0, 3, 0)));
+        assert!(VECTORCHORD_VERSION_RANGE.satisfies(&Version::new(0, 4, 0)));
         assert!(VECTORCHORD_VERSION_RANGE.satisfies(&Version::new(1, 5, 0)));
         assert!(!VECTORCHORD_VERSION_RANGE.satisfies(&Version::new(2, 0, 0)));
-        assert!(!VECTORCHORD_VERSION_RANGE.satisfies(&Version::new(0, 2, 9)));
+        assert!(!VECTORCHORD_VERSION_RANGE.satisfies(&Version::new(0, 3, 9)));
         assert!(!VECTOR_VERSION_RANGE.satisfies(&Version::new(0, 6, 2)));
         let pre = Version::parse("1.0.0-rc.1").ok();
         assert!(pre.is_some_and(|pre| !VECTORCHORD_VERSION_RANGE.satisfies(&pre)));
@@ -605,7 +605,7 @@ mod tests {
                 vchord,
                 &versions("vchord", Some("2.1.0"), None)
             )),
-            "The VectorChord extension version is 2.1.0, but Immich only supports >=0.3 <2.\n    Please change VectorChord to a compatible version in the Postgres instance."
+            "The VectorChord extension version is 2.1.0, but Immich only supports >=0.4 <2.\n    Please change VectorChord to a compatible version in the Postgres instance."
         );
         assert!(
             boot_message(check_extension(
@@ -617,7 +617,7 @@ mod tests {
         assert!(
             boot_message(check_extension(
                 vchord,
-                &versions("vchord", Some("0.3.0"), Some("0.2.0"))
+                &versions("vchord", Some("0.4.0"), Some("0.3.0"))
             ))
             .contains("ALTER EXTENSION vchord UPDATE")
         );

@@ -384,7 +384,8 @@ impl CodecConfig {
             "-v",
             "verbose",
         ]));
-        if target.includes_video() {
+        let is_video_transcoded = target.includes_video();
+        if is_video_transcoded {
             let filters = self.get_filter_options(video);
             if !filters.is_empty() {
                 output_options.push("-vf".to_owned());
@@ -392,7 +393,11 @@ impl CodecConfig {
             }
         }
         Ok(TranscodeCommand {
-            input_options: self.get_base_input_options(video, format),
+            input_options: if is_video_transcoded {
+                self.get_base_input_options(video, format)
+            } else {
+                Vec::new()
+            },
             output_options,
             two_pass: self.eligible_for_two_pass(),
             progress: Progress {
@@ -408,7 +413,12 @@ impl CodecConfig {
         video: &VideoStreamInfo,
         audio: Option<&AudioStreamInfo>,
     ) -> CodecResult<Vec<String>> {
-        let mut args = self.get_base_input_options(video, None);
+        let is_video_transcoded = options.target.includes_video();
+        let mut args = if is_video_transcoded {
+            self.get_base_input_options(video, None)
+        } else {
+            Vec::new()
+        };
         if let Some(seek) = options
             .seek_seconds
             .filter(|seek| *seek != 0.0 && !seek.is_nan())
@@ -454,7 +464,7 @@ impl CodecConfig {
         args.push(options.segment_filename.clone());
         args.push("-start_number".to_owned());
         args.push(js::number(options.start_segment));
-        if options.target.includes_video() {
+        if is_video_transcoded {
             let filters = self.get_filter_options(video);
             if !filters.is_empty() {
                 args.push("-vf".to_owned());
@@ -472,9 +482,11 @@ impl CodecConfig {
     ) -> Vec<String> {
         let device = self.device.clone();
         match self.encoder {
-            Encoder::H264 | Encoder::Hevc | Encoder::Vp9 | Encoder::Av1 => {
-                self.get_input_thread_options()
-            }
+            Encoder::H264
+            | Encoder::Hevc
+            | Encoder::Vp9
+            | Encoder::Av1
+            | Encoder::RkmppSwDecode => Vec::new(),
             Encoder::Thumbnail => thumbnail_input_options(video, format),
             Encoder::NvencSwDecode => vec![
                 "-init_hw_device".to_owned(),
@@ -482,17 +494,16 @@ impl CodecConfig {
                 "-filter_hw_device".to_owned(),
                 "cuda".to_owned(),
             ],
-            Encoder::NvencHwDecode => {
-                let mut options = strings([
-                    "-hwaccel",
-                    "cuda",
-                    "-hwaccel_output_format",
-                    "cuda",
-                    "-noautorotate",
-                ]);
-                options.extend(self.get_input_thread_options());
-                options
-            }
+            Encoder::NvencHwDecode => strings([
+                "-hwaccel",
+                "cuda",
+                "-hwaccel_output_format",
+                "cuda",
+                "-display_rotation",
+                "0",
+                "-threads",
+                "1",
+            ]),
             Encoder::QsvSwDecode => vec![
                 "-init_hw_device".to_owned(),
                 format!("qsv=hw,child_device={device}"),
@@ -507,11 +518,12 @@ impl CodecConfig {
                     "qsv",
                     "-async_depth",
                     "4",
-                    "-noautorotate",
+                    "-display_rotation",
+                    "0",
                     "-qsv_device",
                 ]);
                 options.push(device);
-                options.extend(self.get_input_thread_options());
+                options.extend(strings(["-threads", "1"]));
                 options
             }
             Encoder::VaapiSwDecode => vec![
@@ -526,14 +538,14 @@ impl CodecConfig {
                     "vaapi",
                     "-hwaccel_output_format",
                     "vaapi",
-                    "-noautorotate",
+                    "-display_rotation",
+                    "0",
                     "-hwaccel_device",
                 ]);
                 options.push(device);
-                options.extend(self.get_input_thread_options());
+                options.extend(strings(["-threads", "1"]));
                 options
             }
-            Encoder::RkmppSwDecode => Vec::new(),
             Encoder::RkmppHwDecode => strings([
                 "-hwaccel",
                 "rkmpp",
@@ -541,7 +553,8 @@ impl CodecConfig {
                 "drm_prime",
                 "-afbc",
                 "rga",
-                "-noautorotate",
+                "-display_rotation",
+                "0",
             ]),
         }
     }
@@ -752,197 +765,155 @@ impl CodecConfig {
                 filters
             }
             Encoder::NvencSwDecode => {
-                let mut options = self.get_tone_mapping(video);
-                options.push("hwupload_cuda".to_owned());
+                let mut filters = self.get_tone_mapping(video, "yuv420p");
+                filters.push("hwupload_cuda".to_owned());
                 if self.should_scale(video) {
-                    options.push(format!(
+                    filters.push(format!(
                         "scale_cuda={}:format=nv12",
                         self.get_scaling(video)
                     ));
                 }
-                options
+                filters
             }
             Encoder::NvencHwDecode => {
-                let mut options = Vec::new();
-                let tonemap = self.get_tone_mapping(video);
-                if self.should_scale(video)
-                    || (tonemap.is_empty() && !video.pixel_format.ends_with("420p"))
-                {
-                    options.push(format!("scale_cuda={}", self.get_scaling(video)));
+                let mut filters = Vec::new();
+                let options = self.get_scale_options(video);
+                if !options.is_empty() {
+                    filters.push(format!("scale_cuda={}", options.join(":")));
                 }
-                options.extend(tonemap);
-                if let Some(last) = options.last_mut() {
-                    last.push_str(":format=nv12");
+                if self.should_tone_map(video) {
+                    filters.push(self.get_hw_tone_mapping("cuda"));
                 }
-                options
+                filters.extend(get_transpose(video, "transpose_cuda=dir"));
+                filters
             }
-            Encoder::QsvSwDecode => {
-                let mut options = self.get_tone_mapping(video);
-                options.push("hwupload=extra_hw_frames=64".to_owned());
+            Encoder::QsvSwDecode | Encoder::VaapiSwDecode => {
+                let mut filters = if self.should_tone_map(video) {
+                    self.get_tone_mapping(video, "nv12")
+                } else {
+                    vec!["format=nv12".to_owned()]
+                };
+                filters.push("hwupload=extra_hw_frames=64".to_owned());
                 if self.should_scale(video) {
-                    options.push(format!(
-                        "scale_qsv={}:mode=hq:format=nv12",
+                    let scaler = if self.encoder == Encoder::QsvSwDecode {
+                        "scale_qsv"
+                    } else {
+                        "scale_vaapi"
+                    };
+                    filters.push(format!(
+                        "{scaler}={}:mode=hq:format=nv12",
                         self.get_scaling(video)
                     ));
                 }
-                options
+                filters
             }
             Encoder::QsvHwDecode => {
-                let mut options = Vec::new();
-                let tonemap = self.get_tone_mapping(video);
-                if tonemap.is_empty() && !video.pixel_format.ends_with("420p") {
-                    options.push(format!(
-                        "scale_qsv={}:async_depth=4:mode=hq:format=nv12",
-                        self.get_scaling(video)
-                    ));
-                } else if self.should_scale(video) {
-                    options.push(format!(
-                        "scale_qsv={}:async_depth=4:mode=hq",
-                        self.get_scaling(video)
-                    ));
+                let mut filters = Vec::new();
+                let mut options = self.get_scale_options(video);
+                options.extend(get_transpose(video, "transpose"));
+                if !options.is_empty() {
+                    filters.push(format!("vpp_qsv={}:scale_mode=hq", options.join(":")));
                 }
-                options.extend(tonemap);
-                options
-            }
-            Encoder::VaapiSwDecode => {
-                let mut options = self.get_tone_mapping(video);
-                options.push("hwupload=extra_hw_frames=64".to_owned());
-                if self.should_scale(video) {
-                    options.push(format!(
-                        "scale_vaapi={}:mode=hq:format=nv12",
-                        self.get_scaling(video)
-                    ));
+                if self.should_tone_map(video) {
+                    filters.extend([
+                        "hwmap=derive_device=opencl".to_owned(),
+                        self.get_hw_tone_mapping("opencl"),
+                        "hwmap=derive_device=qsv:reverse=1,format=qsv".to_owned(),
+                    ]);
                 }
-                options
+                filters
             }
             Encoder::VaapiHwDecode => {
-                let mut options = Vec::new();
-                let tonemap = self.get_tone_mapping(video);
-                if tonemap.is_empty() && !video.pixel_format.ends_with("420p") {
-                    options.push(format!(
-                        "scale_vaapi={}:mode=hq:format=nv12",
-                        self.get_scaling(video)
-                    ));
-                } else if self.should_scale(video) {
-                    options.push(format!("scale_vaapi={}:mode=hq", self.get_scaling(video)));
+                let mut filters = Vec::new();
+                let options = self.get_scale_options(video);
+                if !options.is_empty() {
+                    filters.push(format!("scale_vaapi={}:mode=hq", options.join(":")));
                 }
-                options.extend(tonemap);
-                options
+                if self.should_tone_map(video) {
+                    filters.push("hwmap=derive_device=opencl".to_owned());
+                    filters.push(self.get_hw_tone_mapping("opencl"));
+                    filters.extend(get_transpose(video, "transpose_opencl=dir"));
+                    filters.push("hwmap=derive_device=vaapi:reverse=1,format=vaapi".to_owned());
+                } else {
+                    filters.extend(get_transpose(video, "transpose_vaapi=dir"));
+                }
+                filters
             }
-            Encoder::RkmppHwDecode => self.rkmpp_hw_filter_options(video),
+            Encoder::RkmppHwDecode => {
+                let mut filters = Vec::new();
+                let mut options = self.get_scale_options(video);
+                options.extend(get_transpose(video, "transpose"));
+                if self.should_tone_map(video) {
+                    options.push("format=p010".to_owned());
+                }
+                if !options.is_empty() {
+                    filters.push(format!(
+                        "vpp_rkrga={}:afbc=1:async_depth=4",
+                        options.join(":")
+                    ));
+                }
+                filters.extend(self.rkmpp_hw_tone_mapping(video));
+                filters
+            }
             Encoder::H264
             | Encoder::Hevc
             | Encoder::Vp9
             | Encoder::Av1
             | Encoder::RkmppSwDecode => {
-                let mut options = Vec::new();
+                let mut filters = Vec::new();
                 if self.should_scale(video) {
-                    options.push(format!("scale={}", self.get_scaling(video)));
+                    filters.push(format!("scale={}", self.get_scaling(video)));
                 }
-                let tonemap = self.get_tone_mapping(video);
-                if !tonemap.is_empty() {
-                    options.extend(tonemap);
-                } else if !video.pixel_format.ends_with("420p") {
-                    options.push("format=yuv420p".to_owned());
+                if self.should_convert_format(video) {
+                    filters.push("format=yuv420p".to_owned());
                 }
-                options
+                filters.extend(self.get_tone_mapping(video, "yuv420p"));
+                filters
             }
         }
     }
 
-    fn rkmpp_hw_filter_options(&self, video: &VideoStreamInfo) -> Vec<String> {
-        let tonemap = self.config.tonemap.as_str();
-        if self.should_tone_map(video) {
-            let (primaries, transfer, matrix) = COLORS;
-            let scaling = self.get_scaling(video);
-            if self.interfaces.mali {
-                return vec![
-                    format!("scale_rkrga={scaling}:format=p010:afbc=1:async_depth=4"),
-                    "hwmap=derive_device=opencl:mode=read".to_owned(),
-                    format!(
-                        "tonemap_opencl=format=nv12:r=pc:p={primaries}:t={transfer}:m={matrix}:tonemap={tonemap}:desat=0:tonemap_mode=lum:peak=100"
-                    ),
-                    "hwmap=derive_device=rkmpp:mode=write:reverse=1".to_owned(),
-                    "format=drm_prime".to_owned(),
-                ];
-            }
-            return vec![
-                format!("scale_rkrga={scaling}:format=p010:afbc=1:async_depth=4"),
-                "hwdownload".to_owned(),
-                "format=p010".to_owned(),
-                format!(
-                    "tonemapx=tonemap={tonemap}:desat=0:p={primaries}:t={transfer}:m={matrix}:r=pc:peak=100:format=yuv420p"
-                ),
-                "hwupload".to_owned(),
-            ];
+    fn rkmpp_hw_tone_mapping(&self, video: &VideoStreamInfo) -> Vec<String> {
+        if !self.should_tone_map(video) {
+            return Vec::new();
         }
+        if !self.interfaces.mali {
+            let mut filters = strings(["hwdownload", "format=p010"]);
+            filters.extend(self.get_tone_mapping(video, "yuv420p"));
+            filters.push("hwupload".to_owned());
+            return filters;
+        }
+        vec![
+            "hwmap=derive_device=opencl:mode=read".to_owned(),
+            self.get_hw_tone_mapping("opencl"),
+            "hwmap=derive_device=rkmpp:mode=write:reverse=1".to_owned(),
+            "format=drm_prime".to_owned(),
+        ]
+    }
+
+    fn get_scale_options(&self, video: &VideoStreamInfo) -> Vec<String> {
+        let mut options = Vec::new();
         if self.should_scale(video) {
-            return vec![format!(
-                "scale_rkrga={}:format=nv12:afbc=1:async_depth=4",
-                self.get_scaling(video)
-            )];
+            let scaling = self.get_scaling(video);
+            let mut parts = scaling.splitn(2, ':');
+            options.push(format!("w={}", parts.next().unwrap_or_default()));
+            options.push(format!("h={}", parts.next().unwrap_or_default()));
         }
-        Vec::new()
+        if self.should_convert_format(video) {
+            options.push("format=nv12".to_owned());
+        }
+        options
     }
 
-    fn get_tone_mapping(&self, video: &VideoStreamInfo) -> Vec<String> {
-        match self.encoder {
-            Encoder::QsvSwDecode | Encoder::VaapiSwDecode => {
-                let mut options = self.base_tone_mapping(video, "nv12");
-                if options.is_empty() && video.pixel_format != "nv12" {
-                    options.push("format=nv12".to_owned());
-                }
-                options
-            }
-            Encoder::NvencHwDecode => {
-                if !self.should_tone_map(video) {
-                    return Vec::new();
-                }
-                let (primaries, transfer, matrix) = COLORS;
-                let options = [
-                    "desat=0".to_owned(),
-                    format!("matrix={matrix}"),
-                    format!("primaries={primaries}"),
-                    "range=pc".to_owned(),
-                    format!("tonemap={}", self.config.tonemap.as_str()),
-                    "tonemap_mode=lum".to_owned(),
-                    format!("transfer={transfer}"),
-                    "peak=100".to_owned(),
-                ];
-                vec![format!("tonemap_cuda={}", options.join(":"))]
-            }
-            Encoder::QsvHwDecode | Encoder::VaapiHwDecode => {
-                if !self.should_tone_map(video) {
-                    return Vec::new();
-                }
-                let (primaries, transfer, matrix) = COLORS;
-                let options = [
-                    "desat=0".to_owned(),
-                    "format=nv12".to_owned(),
-                    format!("matrix={matrix}"),
-                    format!("primaries={primaries}"),
-                    format!("transfer={transfer}"),
-                    "range=pc".to_owned(),
-                    format!("tonemap={}", self.config.tonemap.as_str()),
-                    "tonemap_mode=lum".to_owned(),
-                    "peak=100".to_owned(),
-                ];
-                let device = if self.encoder == Encoder::QsvHwDecode {
-                    "qsv"
-                } else {
-                    "vaapi"
-                };
-                vec![
-                    "hwmap=derive_device=opencl".to_owned(),
-                    format!("tonemap_opencl={}", options.join(":")),
-                    format!("hwmap=derive_device={device}:reverse=1,format={device}"),
-                ]
-            }
-            _ => self.base_tone_mapping(video, "yuv420p"),
-        }
+    fn get_hw_tone_mapping(&self, api: &str) -> String {
+        let (primaries, transfer, matrix) = COLORS;
+        format!(
+            "tonemap_{api}=desat=0:format=nv12:matrix={matrix}:primaries={primaries}:transfer={transfer}:range=pc:tonemap={}:tonemap_mode=lum:peak=100",
+            self.config.tonemap.as_str()
+        )
     }
 
-    fn base_tone_mapping(&self, video: &VideoStreamInfo, format: &str) -> Vec<String> {
+    fn get_tone_mapping(&self, video: &VideoStreamInfo, format: &str) -> Vec<String> {
         if !self.should_tone_map(video) {
             return Vec::new();
         }
@@ -1164,15 +1135,6 @@ impl CodecConfig {
         }
     }
 
-    fn get_input_thread_options(&self) -> Vec<String> {
-        match self.encoder {
-            Encoder::NvencHwDecode | Encoder::QsvHwDecode | Encoder::VaapiHwDecode => {
-                strings(["-threads", "1"])
-            }
-            _ => Vec::new(),
-        }
-    }
-
     fn get_output_thread_options(&self) -> Vec<String> {
         if self.config.threads <= 0 {
             Vec::new()
@@ -1226,6 +1188,10 @@ impl CodecConfig {
         self.config.tonemap != ToneMapping::Disabled
             && (video.color_transfer == color_transfer::SMPTE2084
                 || video.color_transfer == color_transfer::ARIB_STD_B67)
+    }
+
+    fn should_convert_format(&self, video: &VideoStreamInfo) -> bool {
+        !self.should_tone_map(video) && !video.pixel_format.ends_with("420p")
     }
 
     fn get_scaling(&self, video: &VideoStreamInfo) -> String {
@@ -1330,6 +1296,16 @@ impl CodecConfig {
 }
 
 const COLORS: (&str, &str, &str) = ("bt709", "bt709", "bt709");
+
+fn get_transpose(video: &VideoStreamInfo, prefix: &str) -> Option<String> {
+    let direction = match video.rotation {
+        -90 => "clock",
+        90 => "cclock",
+        180 => "reversal",
+        _ => return None,
+    };
+    Some(format!("{prefix}={direction}"))
+}
 
 fn thumbnail_input_options(video: &VideoStreamInfo, format: Option<&VideoFormat>) -> Vec<String> {
     let mut options = if format.and_then(|format| format.format_name.as_deref()) == Some("mpegts") {

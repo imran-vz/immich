@@ -769,6 +769,11 @@ where
     .bind(owner_id)
     .execute(&mut *tx)
     .await?;
+    sqlx::query(r#"insert into "person_audit" ("personGroupId", "ownerId") values ($1, $2)"#)
+        .bind(old_person_group_id)
+        .bind(owner_id)
+        .execute(&mut *tx)
+        .await?;
     let person = sqlx::query_as(
         r#"update "person"
 set
@@ -972,6 +977,20 @@ from
     }
 
     let (old_ids, new_ids): (Vec<Uuid>, Vec<Uuid>) = mapping.into_iter().unzip();
+    sqlx::query(
+        r#"insert into
+  "person_audit" ("personGroupId", "ownerId")
+select
+  "mapping"."oldId",
+  $3 as "ownerId"
+from
+  (select unnest($1::uuid[]) as "oldId", unnest($2::uuid[]) as "newId") as "mapping""#,
+    )
+    .bind(&old_ids)
+    .bind(&new_ids)
+    .bind(user_id)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query(
         r#"update "person"
 set

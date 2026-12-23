@@ -2160,6 +2160,7 @@ INSERT INTO public.kysely_migrations VALUES ('1796659651844-MarkSetupCompleteFor
 INSERT INTO public.kysely_migrations VALUES ('1797011494026-AddAssetVideoTimeBaseNum', '2026-12-18T19:39:52.417Z');
 INSERT INTO public.kysely_migrations VALUES ('1797014469784-CreateAssetUploadTable', '2026-12-18T19:39:52.418Z');
 INSERT INTO public.kysely_migrations VALUES ('1797515777101-RemoveAssetReplacePermission', '2026-12-18T19:39:52.419Z');
+INSERT INTO public.kysely_migrations VALUES ('1797803890000-NullNonPositiveDimensions', '2026-12-18T19:39:52.420Z');
 
 
 --

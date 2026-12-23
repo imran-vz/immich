@@ -3,11 +3,11 @@ use immich_core::error::ApiResult;
 use immich_openapi::{
     AddAssetsToAlbumRequest, AddAssetsToAlbumsRequest, AddUsersToAlbumRequest,
     AlbumStatisticsResponseDto, AlbumsAddAssetsResponseDto, BulkIdResponseDto, CreateAlbumRequest,
-    DeleteAlbumParams, GetAlbumInfoParams, GetAlbumMapMarkersParams, GetAllAlbumsParams,
-    MapMarkerResponseDto, RemoveAssetFromAlbumRequest, RemoveUserFromAlbumParams,
-    UpdateAlbumInfoRequest, UpdateAlbumUserRequest,
+    DeleteAlbumParams, GetAlbumContributionsParams, GetAlbumInfoParams, GetAlbumMapMarkersParams,
+    GetAllAlbumsParams, MapMarkerResponseDto, RemoveAssetFromAlbumRequest,
+    RemoveUserFromAlbumParams, UpdateAlbumInfoRequest, UpdateAlbumUserRequest,
 };
-use immich_services::album::{self, AlbumResponseDto};
+use immich_services::album::{self, AlbumResponseDto, ContributorCountResponseDto};
 use immich_services::{Auth, Ctx};
 
 pub async fn get_all_albums(
@@ -131,4 +131,13 @@ pub async fn add_users_to_album(
     input: AddUsersToAlbumRequest,
 ) -> ApiResult<AlbumResponseDto> {
     album::add_users(ctx, &auth, input.params.id, input.body).await
+}
+
+pub async fn get_album_contributions(
+    ctx: &Ctx,
+    auth: Auth,
+    _req: &mut Req,
+    input: GetAlbumContributionsParams,
+) -> ApiResult<Vec<ContributorCountResponseDto>> {
+    album::get_contributions(ctx, &auth, input.id).await
 }

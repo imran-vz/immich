@@ -128,7 +128,6 @@ struct Original {
     bitmap: Bitmap,
     convert_fullsize: bool,
     generate_fullsize: bool,
-    is_transparent: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -151,25 +150,6 @@ fn js_int(value: &str) -> Option<i32> {
     }
     let number = immich_openapi::js::string_to_number(value);
     number.is_finite().then_some(number.trunc() as i32)
-}
-
-pub fn is_srgb(
-    colorspace: Option<&str>,
-    profile_description: Option<&str>,
-    bits_per_sample: Option<i32>,
-) -> bool {
-    let colorspace = colorspace.filter(|value| !value.is_empty());
-    let profile_description = profile_description.filter(|value| !value.is_empty());
-    if colorspace.is_some() || profile_description.is_some() {
-        return [colorspace, profile_description]
-            .into_iter()
-            .flatten()
-            .any(|value| value.to_lowercase().contains("srgb"));
-    }
-    match bits_per_sample.filter(|bits| *bits != 0) {
-        Some(bits) => bits == 8,
-        None => true,
-    }
 }
 
 fn clamp(value: f64, min: f64, max: f64) -> f64 {
@@ -320,15 +300,6 @@ async fn extract_original_image(
                 !mime_types::is_web_supported_image(&format!(" .{}", extracted.format.as_str()))
             }));
 
-    let profile = if is_srgb(
-        asset.colorspace.as_deref(),
-        asset.profile_description.as_deref(),
-        asset.bits_per_sample,
-    ) {
-        native_core::colour::Profile::Srgb
-    } else {
-        image::parse_profile(&config.colorspace)
-    };
     let orientation = match &extracted {
         Some(_) => asset.orientation.as_deref().and_then(js_int),
         None => None,
@@ -341,7 +312,7 @@ async fn extract_original_image(
         ctx,
         input,
         DecodeOptions {
-            profile,
+            profile: image::parse_profile(&config.colorspace),
             strict: image::is_strict(),
             orientation,
             size: if convert_fullsize {
@@ -352,13 +323,11 @@ async fn extract_original_image(
         },
     )
     .await?;
-    let is_transparent = bitmap.is_transparent();
     Ok(Original {
         extracted,
         bitmap,
         convert_fullsize,
         generate_fullsize,
-        is_transparent,
     })
 }
 
@@ -371,7 +340,7 @@ async fn generate_image_thumbnails(
     let storage = StorageCore::from_ctx(ctx);
     let original = extract_original_image(ctx, asset, config, use_edits).await?;
     let bitmap = &original.bitmap;
-    let is_transparent = original.is_transparent;
+    let is_transparent = bitmap.is_transparent();
 
     let preview_format = config.preview.format();
     warn_on_transparency_loss(is_transparent, preview_format, asset.id);
@@ -449,16 +418,10 @@ async fn generate_image_thumbnails(
                 is_transparent,
             },
         );
-        storage.ensure_folders(&file.path)?;
         storage
             .create_or_overwrite_file(&file.path, &extracted.buffer)
             .await?;
-        exiftool::write_exif(
-            asset.orientation.as_deref(),
-            asset.colorspace.as_deref(),
-            &file.path,
-        )
-        .await;
+        exiftool::write_exif(asset.orientation.as_deref(), &file.path).await;
         fullsize_file = Some(file);
     }
 

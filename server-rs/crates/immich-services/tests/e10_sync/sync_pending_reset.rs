@@ -127,6 +127,22 @@ async fn should_keep_the_reset_for_a_client_that_did_not_opt_in() {
 }
 
 #[tokio::test]
+async fn should_accept_a_reset_ack_on_its_own() {
+    let Some(t) = SyncTest::new().await else {
+        return;
+    };
+    let (auth, _) = setup_synced_ocr(&t).await;
+    delete_all_ocr(&t).await;
+    let response = t.sync_stream(&auth, OPTED_IN).await;
+    let reset = response.first().cloned().expect("reset");
+
+    t.sync_ack_all(&auth, &[reset]).await;
+
+    t.assert_sync_is_complete(&auth, OPTED_IN).await;
+    t.finish().await;
+}
+
+#[tokio::test]
 async fn should_not_reset_a_session_that_never_synced_ocr() {
     let Some(t) = SyncTest::new().await else {
         return;

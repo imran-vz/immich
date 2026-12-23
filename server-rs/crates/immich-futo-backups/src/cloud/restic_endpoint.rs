@@ -586,7 +586,9 @@ impl Orchestrator {
             if let Ok(mut retry) = orchestrator.cloud.restic_endpoints.retry.lock() {
                 retry.take();
             }
-            let _ = orchestrator.restic_endpoints_sync().await;
+            if let Err(error) = orchestrator.restic_endpoints_sync().await {
+                tracing::error!(target: "Yucca/ResticEndpointService", "Failed to sync restic endpoints: {error}");
+            }
         }));
     }
 

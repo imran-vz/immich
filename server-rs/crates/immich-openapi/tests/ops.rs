@@ -8,8 +8,8 @@ use immich_openapi::{
 
 #[test]
 fn has_every_operation_once() {
-    assert_eq!(OPERATIONS.len(), 302);
-    assert_eq!(OperationId::ALL.len(), 302);
+    assert_eq!(OPERATIONS.len(), 303);
+    assert_eq!(OperationId::ALL.len(), 303);
     let mut routes = HashSet::new();
     for (index, meta) in OPERATIONS.iter().enumerate() {
         assert_eq!(meta.id.index(), index);
@@ -113,5 +113,5 @@ fn counts_match_spec_extensions() {
         .count();
     assert_eq!(public, 21);
     assert_eq!(admin, 62);
-    assert_eq!(permission, 267);
+    assert_eq!(permission, 268);
 }

@@ -1,5 +1,8 @@
+use immich_db::repos::ocr::{self as ocr_repo, OcrInsert};
 use immich_openapi::{SyncEntityType, SyncRequestType};
+use immich_services::sync::from_ack;
 use serde_json::{Value, json};
+use uuid::Uuid;
 
 use crate::common::{ANY, SyncTest, assert_matches, id, of_type, partial};
 
@@ -28,13 +31,9 @@ fn quote(text: &str) -> String {
 }
 
 pub(crate) async fn upsert_ocr(t: &SyncTest, asset_id: &str, items: &[OcrItem], search_text: &str) {
-    let deleted = format!(
-        "with \"deleted_ocr\" as (delete from \"asset_ocr\" where \"assetId\" = '{asset_id}')"
-    );
+    let deleted = format!("begin; delete from \"asset_ocr\" where \"assetId\" = '{asset_id}';");
     let sql = if items.is_empty() {
-        format!(
-            "{deleted}, \"deleted_search\" as (delete from \"ocr_search\" where \"assetId\" = '{asset_id}') select 1 as \"dummy\""
-        )
+        format!("{deleted} delete from \"ocr_search\" where \"assetId\" = '{asset_id}'; commit;")
     } else {
         let values: Vec<String> = items
             .iter()
@@ -51,7 +50,7 @@ pub(crate) async fn upsert_ocr(t: &SyncTest, asset_id: &str, items: &[OcrItem], 
             })
             .collect();
         format!(
-            "{deleted}, \"inserted_ocr\" as (insert into \"asset_ocr\" (\"assetId\", \"x1\", \"y1\", \"x2\", \"y2\", \"x3\", \"y3\", \"x4\", \"y4\", \"boxScore\", \"textScore\", \"text\", \"isVisible\") values {}), \"inserted_search\" as (insert into \"ocr_search\" (\"assetId\", \"text\") values ('{asset_id}', {}) on conflict (\"assetId\") do update set \"text\" = excluded.\"text\") select 1 as \"dummy\"",
+            "{deleted} insert into \"asset_ocr\" (\"assetId\", \"x1\", \"y1\", \"x2\", \"y2\", \"x3\", \"y3\", \"x4\", \"y4\", \"boxScore\", \"textScore\", \"text\", \"isVisible\") values {}; insert into \"ocr_search\" (\"assetId\", \"text\") values ('{asset_id}', {}) on conflict (\"assetId\") do update set \"text\" = excluded.\"text\"; commit;",
             values.join(", "),
             quote(search_text)
         )
@@ -244,5 +243,60 @@ async fn should_delete_and_sync_asset_ocr() {
             of_type(SyncEntityType::SyncCompleteV1),
         ],
     );
+    t.finish().await;
+}
+
+fn ack_times(response: &[Value], kind: SyncEntityType) -> Vec<u64> {
+    response
+        .iter()
+        .filter(|item| item["type"] == kind.as_str())
+        .map(|item| {
+            let ack = from_ack(item["ack"].as_str().unwrap_or_default());
+            let update_id = ack.update_id.unwrap_or_default().replace('-', "");
+            u64::from_str_radix(&update_id[..12], 16).expect("timestamp")
+        })
+        .collect()
+}
+
+fn repo_item(text: &str) -> OcrInsert {
+    OcrInsert {
+        x1: 0.0,
+        y1: 0.0,
+        x2: 1.0,
+        y2: 1.0,
+        x3: 2.0,
+        y3: 2.0,
+        x4: 3.0,
+        y4: 3.0,
+        text: text.to_owned(),
+        box_score: 1.0,
+        text_score: 1.0,
+    }
+}
+
+#[tokio::test]
+async fn should_give_replaced_ocr_a_newer_id_than_the_delete_of_the_old_ocr() {
+    let Some(t) = SyncTest::new().await else {
+        return;
+    };
+    let (auth, user, _) = t.new_sync_auth_user().await;
+    let asset = t.new_asset(json!({ "ownerId": id(&user) })).await;
+    let asset_id = Uuid::parse_str(id(&asset)).expect("uuid");
+    ocr_repo::upsert(&t.ctx.db.api, asset_id, &[repo_item("old")], "old")
+        .await
+        .expect("upsert");
+    let response = t.sync_stream(&auth, TYPES).await;
+    t.sync_ack_all(&auth, &response).await;
+
+    let ocr: Vec<OcrInsert> = (0..500).map(|_| repo_item("new")).collect();
+    ocr_repo::upsert(&t.ctx.db.api, asset_id, &ocr, "new")
+        .await
+        .expect("upsert");
+
+    let response = t.sync_stream(&auth, TYPES).await;
+    let delete_times = ack_times(&response, SyncEntityType::AssetOcrDeleteV1);
+    let upsert_times = ack_times(&response, SyncEntityType::AssetOcrV1);
+    assert_eq!(upsert_times.len(), ocr.len());
+    assert!(delete_times[0] <= upsert_times[0]);
     t.finish().await;
 }

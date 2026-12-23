@@ -254,6 +254,44 @@ async fn reindex_recreates_missing_clip_index() {
     db.drop_database().await;
 }
 
+#[tokio::test]
+async fn reindex_normalizes_embeddings() {
+    let Some(db) = TestDb::create("clip_normalize").await else {
+        return;
+    };
+    let cluster = Uuid::from_u128(0x3000);
+    db.exec(&format!(
+        r#"insert into "cluster_group" ("id") values ('{cluster}');
+insert into "user" ("id", "email", "name", "password", "clusterGroupId") values ('{USER}', 'user@immich.cloud', 'User', '', '{cluster}');
+insert into "asset" ("id", "ownerId", "type", "originalPath", "fileCreatedAt", "fileModifiedAt", "checksum", "originalFileName", "localDateTime", "checksumAlgorithm")
+values ('{ASSET}', '{USER}', 'IMAGE', '/data/a.jpg', now(), now(), decode(md5('a'), 'hex'), 'a.jpg', now(), 'sha1');"#
+    ))
+    .await;
+    db.insert_embedding(512).await;
+    db.exec("drop index clip_index").await;
+
+    let result = immich_db::boot::reindex_vectors_if_needed(
+        &db.ctx.db.api,
+        DatabaseExtension::VectorChord,
+        &[VectorIndex::Clip],
+    )
+    .await;
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(db.dim_size().await, 512);
+    assert_eq!(db.embedding_count().await, 1);
+    let norm =
+        match sqlx::query_scalar::<_, f64>("select l2_norm(embedding)::float8 from smart_search")
+            .fetch_one(&db.ctx.db.api)
+            .await
+        {
+            Ok(value) => value,
+            Err(error) => panic!("norm: {error}"),
+        };
+    assert!((norm - 1.0).abs() < 1e-3, "{norm}");
+
+    db.drop_database().await;
+}
+
 #[test]
 fn unknown_clip_model_fails_config_validation() {
     let validator = immich_services::smart_info::config_validator();

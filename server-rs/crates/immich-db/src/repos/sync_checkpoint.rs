@@ -1,3 +1,4 @@
+use chrono::{DateTime, Utc};
 use sqlx::{AssertSqlSafe, PgExecutor, PgPool};
 use uuid::Uuid;
 
@@ -33,6 +34,19 @@ pub async fn get_pending_resets(
     )
     .bind(session_id)
     .fetch_all(executor)
+    .await
+}
+
+pub async fn get_oldest(
+    executor: impl PgExecutor<'_>,
+    session_id: Uuid,
+) -> Result<Option<DateTime<Utc>>, sqlx::Error> {
+    sqlx::query_scalar(
+        r#"select "createdAt" from "session_sync_checkpoint" where "sessionId" = $1 order by "createdAt" asc limit $2"#,
+    )
+    .bind(session_id)
+    .bind(1_i64)
+    .fetch_optional(executor)
     .await
 }
 
@@ -116,6 +130,29 @@ pub async fn delete_pending_reset(
     .execute(executor)
     .await?;
     Ok(())
+}
+
+pub async fn get_max_ack(executor: impl PgExecutor<'_>) -> Result<String, sqlx::Error> {
+    sqlx::query_scalar(
+        r#"select
+  left(
+    immich_uuid_v7 (
+      least(now(), min(activity.xact_start)) - interval '1 millisecond'
+    )::text,
+    13
+  ) || '-7000-8000-000000000000' as "maxAckId"
+from
+  pg_locks as locks
+  inner join pg_class as class on class.oid = locks.relation
+  inner join pg_stat_activity as activity on activity.pid = locks.pid
+where
+  locks.mode = 'RowExclusiveLock'
+  and class.relkind = 'r'
+  and class.relname != 'session_sync_checkpoint'
+  and activity.datname = current_database()"#,
+    )
+    .fetch_one(executor)
+    .await
 }
 
 pub async fn get_now(executor: impl PgExecutor<'_>) -> Result<Uuid, sqlx::Error> {

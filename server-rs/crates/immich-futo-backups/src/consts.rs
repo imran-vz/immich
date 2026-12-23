@@ -15,5 +15,5 @@ pub const LEADER_LOCK: &str = "futo_backups_module_config";
 pub const BOOTSTRAP_LOCK: &str = "futo_backups_bootstrap";
 pub const LEADER_ELECTION_INTERVAL: Duration = Duration::from_millis(5000);
 pub const CLUSTER_RECONCILE_INTERVAL: Duration = Duration::from_millis(30_000);
-pub const SDK_VERSION: &str = "1.39.1";
+pub const SDK_VERSION: &str = "1.47.0";
 pub const LOG_PREFIX: &str = "Yucca/";

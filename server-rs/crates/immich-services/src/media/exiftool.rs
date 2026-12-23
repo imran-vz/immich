@@ -36,8 +36,6 @@ const WRITE_EXIF_TAGS: &[&str] = &[
     "FocalLength",
     "ISO",
     "ExposureTime",
-    "ProfileDescription",
-    "ColorSpace",
     "Rating",
     "Orientation#",
 ];
@@ -148,12 +146,11 @@ fn js_number_text(value: &str) -> String {
     }
 }
 
-fn exif_fields(orientation: Option<&str>, colorspace: Option<&str>) -> Vec<String> {
+fn exif_fields(orientation: Option<&str>) -> Vec<String> {
     WRITE_EXIF_TAGS
         .iter()
         .map(|tag| {
             let value = match *tag {
-                "ColorSpace" => colorspace.unwrap_or_default().to_owned(),
                 "Orientation#" => orientation
                     .filter(|value| !value.is_empty())
                     .map(js_number_text)
@@ -165,12 +162,8 @@ fn exif_fields(orientation: Option<&str>, colorspace: Option<&str>) -> Vec<Strin
         .collect()
 }
 
-pub async fn write_exif(orientation: Option<&str>, colorspace: Option<&str>, output: &str) -> bool {
-    let args = write_args(
-        exif_fields(orientation, colorspace),
-        &["-overwrite_original"],
-        output,
-    );
+pub async fn write_exif(orientation: Option<&str>, output: &str) -> bool {
+    let args = write_args(exif_fields(orientation), &["-overwrite_original"], output);
     match exiftool(args).await {
         Ok(_) => true,
         Err(error) => {
@@ -228,11 +221,11 @@ mod tests {
 
     #[test]
     fn write_exif_clears_unset_tags_like_exiftool_vendored() {
-        let fields = exif_fields(Some("6"), None);
-        assert_eq!(fields.len(), 21);
+        let fields = exif_fields(Some("6"));
+        assert_eq!(fields.len(), 19);
         assert_eq!(fields[0], "-ExifImageWidth=");
-        assert_eq!(fields[18], "-ColorSpace=");
-        assert_eq!(fields[20], "-Orientation#=6");
+        assert_eq!(fields[17], "-Rating=");
+        assert_eq!(fields[18], "-Orientation#=6");
         let args = write_args(fields, &["-overwrite_original"], "/x.jpeg");
         assert_eq!(&args[..5], &["-sep", SEP, "-E", "-api", "struct=2"]);
         assert_eq!(

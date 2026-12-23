@@ -1,8 +1,8 @@
 # Notice: modified port of the FUTO Backups orchestrator
 
 This crate is a **modified version** of FUTO's backups orchestrator. It is a
-Rust port of the npm packages `@futo-org/backups-orchestrator-api` 1.39.1 and
-`@futo-org/backups-api-client` 1.39.1, both © FUTO Holdings, Inc. and licensed
+Rust port of the npm packages `@futo-org/backups-orchestrator-api` 1.47.0 and
+`@futo-org/backups-api-client` 1.47.0, both © FUTO Holdings, Inc. and licensed
 under the Source First License 1.1. The full license text is in
 [`LICENSE`](./LICENSE) and applies to this crate.
 

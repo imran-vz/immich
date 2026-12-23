@@ -1,5 +1,6 @@
 use rs_vips::VipsImage;
-use rs_vips::enums::{BandFormat, Interpretation};
+use rs_vips::enums::{BandFormat, Intent, Interpretation};
+use rs_vips::voption::{Setter, VOption};
 use turbojpeg::{Colorspace, Decompressor, Image, PixelFormat};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,8 +51,29 @@ fn mul_div_255(a: i32, b: i32) -> i32 {
     ((tmp >> 8) + tmp) >> 8
 }
 
+const ICC_PROFILE: &str = "icc-profile-data";
+const JPEG_ICC_MARKER: &[u8] = b"ICC_PROFILE\0";
+
+fn jpeg_has_icc(bytes: &[u8]) -> bool {
+    let mut offset = 2;
+    while let [0xff, marker, high, low, ..] = bytes.get(offset..).unwrap_or_default() {
+        let (marker, length) = (*marker, usize::from(*high) << 8 | usize::from(*low));
+        if marker == 0xda || length < 2 {
+            return false;
+        }
+        let payload = bytes
+            .get(offset + 4..offset + 2 + length)
+            .unwrap_or_default();
+        if marker == 0xe2 && payload.starts_with(JPEG_ICC_MARKER) {
+            return true;
+        }
+        offset += 2 + length;
+    }
+    false
+}
+
 fn decode_jpeg(bytes: &[u8]) -> Option<RgbImage> {
-    if !bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+    if !bytes.starts_with(&[0xff, 0xd8, 0xff]) || jpeg_has_icc(bytes) {
         return None;
     }
     let mut decompressor = Decompressor::new().ok()?;
@@ -100,6 +122,7 @@ pub fn decode(bytes: &[u8]) -> Result<RgbImage, ImageError> {
             data: Vec::new(),
         });
     }
+    let profile = rgb_profile(&image)?;
     let mut data = Vec::with_capacity(width * height * 3);
     for pixel in samples.chunks_exact(bands) {
         if cmyk {
@@ -113,10 +136,49 @@ pub fn decode(bytes: &[u8]) -> Result<RgbImage, ImageError> {
             data.extend_from_slice(&[pixel[0]; 3]);
         }
     }
-    Ok(RgbImage {
+    let image = RgbImage {
         width,
         height,
         data,
+    };
+    match profile {
+        Some(profile) => to_srgb(&image, &profile),
+        None => Ok(image),
+    }
+}
+
+fn rgb_profile(image: &VipsImage) -> Result<Option<Vec<u8>>, ImageError> {
+    if image.get_typeof(ICC_PROFILE)? == 0 {
+        return Ok(None);
+    }
+    let profile = image.get_blob(ICC_PROFILE)?;
+    let is_rgb = profile.get(16..20) == Some(b"RGB ".as_slice());
+    Ok(is_rgb.then_some(profile))
+}
+
+fn to_srgb(image: &RgbImage, profile: &[u8]) -> Result<RgbImage, ImageError> {
+    let dimension = |value: usize| {
+        i32::try_from(value)
+            .map_err(|_| ImageError(format!("image dimension {value} is too large")))
+    };
+    let mut tagged = VipsImage::new_from_memory_copy(
+        &image.data,
+        dimension(image.width)?,
+        dimension(image.height)?,
+        3,
+        BandFormat::Uchar,
+    )?;
+    tagged.set_blob_copy(ICC_PROFILE, profile)?;
+    let converted = tagged.icc_transform_with_opts(
+        "srgb",
+        VOption::new()
+            .set("embedded", true)
+            .set("intent", Intent::Perceptual as i32),
+    )?;
+    Ok(RgbImage {
+        width: image.width,
+        height: image.height,
+        data: native_core::vips::read::<u8>(&converted)?,
     })
 }
 
@@ -723,6 +785,71 @@ pub fn pil_perspective_bicubic(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn hex(value: &str) -> Vec<u8> {
+        (0..value.len())
+            .step_by(2)
+            .map(|index| u8::from_str_radix(&value[index..index + 2], 16).expect("hex"))
+            .collect()
+    }
+
+    #[test]
+    fn converts_to_srgb() {
+        for (name, jxl, pixel) in [
+            (
+                "srgb",
+                "ff0a4140240800010048004b188b1558bd86abff00a2f9e304806e5701",
+                [200, 100, 100],
+            ),
+            (
+                "p3",
+                "ff0a4140402637020800010048004b188b1558bd86abff00a2f9e304806e5701",
+                [215, 93, 97],
+            ),
+            (
+                "pq",
+                "ff0a41041090478f381c0000000002080001003c004b188b15805dd6ff0028529e9aa000",
+                [187, 187, 187],
+            ),
+            (
+                "hlg",
+                "ff0a410410906720d0630000000008080001003c004b188b15805dd6ff0028529e9aa000",
+                [115, 115, 115],
+            ),
+        ] {
+            let image = decode(&hex(jxl)).expect("decodes");
+            assert_eq!(image.pixel(0, 0), pixel, "{name}");
+        }
+    }
+
+    #[test]
+    fn converts_jpegs_with_an_icc_profile_to_srgb() {
+        let p3 = hex("ff0a4140402637020800010048004b188b1558bd86abff00a2f9e304806e5701");
+        native_core::vips::init().expect("vips");
+        let jpeg = VipsImage::new_from_buffer(&p3, "")
+            .and_then(|image| image.jpegsave_buffer_with_opts(VOption::new().set("Q", 100)))
+            .expect("encodes");
+        assert!(jpeg_has_icc(&jpeg));
+        let pixel = decode(&jpeg).expect("decodes").pixel(0, 0);
+        for (actual, expected) in pixel.into_iter().zip([215_u8, 93, 97]) {
+            assert!(actual.abs_diff(expected) <= 2, "{pixel:?}");
+        }
+    }
+
+    #[test]
+    fn detects_icc_profiles_in_jpeg_headers() {
+        let mut icc = vec![
+            0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00, 0xff, 0xe2, 0x00, 0x10,
+        ];
+        icc.extend_from_slice(b"ICC_PROFILE\0\x01\x01");
+        icc.extend_from_slice(&[0xff, 0xda, 0x00, 0x02]);
+        assert!(jpeg_has_icc(&icc));
+        let plain = [
+            0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00, 0xff, 0xda, 0x00, 0x02,
+        ];
+        assert!(!jpeg_has_icc(&plain));
+        assert!(!jpeg_has_icc(&[0xff, 0xd8, 0xff, 0xe2, 0x00]));
+    }
 
     fn gradient(width: usize, height: usize) -> RgbImage {
         let mut image = RgbImage::new(width, height);

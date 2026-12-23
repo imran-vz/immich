@@ -89,6 +89,9 @@ pub async fn set_acks(ctx: &Ctx, auth: &Auth, dto: SyncAckSetDto) -> ApiResult<(
             None => checkpoints.push(item),
         }
     }
+    if checkpoints.is_empty() {
+        return Ok(());
+    }
     checkpoint_repo::upsert_all(&ctx.db.api, &checkpoints).await?;
     Ok(())
 }

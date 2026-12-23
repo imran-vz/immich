@@ -148,11 +148,6 @@ pub struct ThumbnailAssetRow {
     #[sqlx(rename = "exifImageHeight")]
     pub exif_image_height: Option<i32>,
     pub orientation: Option<String>,
-    pub colorspace: Option<String>,
-    #[sqlx(rename = "profileDescription")]
-    pub profile_description: Option<String>,
-    #[sqlx(rename = "bitsPerSample")]
-    pub bits_per_sample: Option<i32>,
     #[sqlx(rename = "projectionType")]
     pub projection_type: Option<String>,
     #[sqlx(rename = "videoStream")]
@@ -211,9 +206,6 @@ pub async fn get_for_generate_thumbnail_job(
   "asset_exif"."exifImageWidth",
   "asset_exif"."exifImageHeight",
   "asset_exif"."orientation",
-  "asset_exif"."colorspace",
-  "asset_exif"."profileDescription",
-  "asset_exif"."bitsPerSample",
   "asset_exif"."projectionType",
   (
     select

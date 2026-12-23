@@ -8,6 +8,8 @@ pub mod sidecar;
 pub mod vendored;
 
 #[cfg(test)]
+mod extract_tests;
+#[cfg(test)]
 mod fixture_tests;
 
 use immich_core::error::ApiError;

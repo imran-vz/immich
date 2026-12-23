@@ -48,31 +48,23 @@ pub async fn delete_all(pool: &PgPool) -> Result<(), sqlx::Error> {
 }
 
 pub async fn upsert(
-    executor: impl PgExecutor<'_>,
+    pool: &PgPool,
     asset_id: Uuid,
     rows: &[OcrInsert],
     search_text: &str,
 ) -> Result<(), sqlx::Error> {
-    if rows.is_empty() {
-        sqlx::query(
-            r#"with
-  "deleted_ocr" as (
-    delete from "asset_ocr"
-    where
-      "assetId" = $1
-  ),
-  "deleted_search" as (
-    delete from "ocr_search"
-    where
-      "assetId" = $1
-  )
-select
-  1 as "dummy""#,
-        )
+    let mut tx = pool.begin().await?;
+    sqlx::query(r#"delete from "asset_ocr" where "assetId" = $1"#)
         .bind(asset_id)
-        .execute(executor)
+        .execute(&mut *tx)
         .await?;
-        return Ok(());
+
+    if rows.is_empty() {
+        sqlx::query(r#"delete from "ocr_search" where "assetId" = $1"#)
+            .bind(asset_id)
+            .execute(&mut *tx)
+            .await?;
+        return tx.commit().await;
     }
 
     let column = |pick: fn(&OcrInsert) -> f64| -> Vec<String> {
@@ -80,69 +72,50 @@ select
     };
     let texts: Vec<String> = rows.iter().map(|row| row.text.clone()).collect();
     sqlx::query(
-        r#"with
-  "deleted_ocr" as (
-    delete from "asset_ocr"
-    where
-      "assetId" = $1
-  ),
-  "inserted_ocr" as (
-    insert into
-      "asset_ocr" (
-        "assetId",
-        "x1",
-        "y1",
-        "x2",
-        "y2",
-        "x3",
-        "y3",
-        "x4",
-        "y4",
-        "text",
-        "boxScore",
-        "textScore"
-      )
-    select
-      $1,
-      "x1"::real,
-      "y1"::real,
-      "x2"::real,
-      "y2"::real,
-      "x3"::real,
-      "y3"::real,
-      "x4"::real,
-      "y4"::real,
-      "text",
-      "boxScore"::real,
-      "textScore"::real
-    from
-      unnest(
-        $2::text[],
-        $3::text[],
-        $4::text[],
-        $5::text[],
-        $6::text[],
-        $7::text[],
-        $8::text[],
-        $9::text[],
-        $10::text[],
-        $11::text[],
-        $12::text[]
-      ) with ordinality as "t" ("x1", "y1", "x2", "y2", "x3", "y3", "x4", "y4", "text", "boxScore", "textScore", "ord")
-    order by
-      "ord"
-  ),
-  "inserted_search" as (
-    insert into
-      "ocr_search" ("assetId", "text")
-    values
-      ($1, $13)
-    on conflict ("assetId") do update
-    set
-      "text" = "excluded"."text"
+        r#"insert into
+  "asset_ocr" (
+    "assetId",
+    "x1",
+    "y1",
+    "x2",
+    "y2",
+    "x3",
+    "y3",
+    "x4",
+    "y4",
+    "text",
+    "boxScore",
+    "textScore"
   )
 select
-  1 as "dummy""#,
+  $1,
+  "x1"::real,
+  "y1"::real,
+  "x2"::real,
+  "y2"::real,
+  "x3"::real,
+  "y3"::real,
+  "x4"::real,
+  "y4"::real,
+  "text",
+  "boxScore"::real,
+  "textScore"::real
+from
+  unnest(
+    $2::text[],
+    $3::text[],
+    $4::text[],
+    $5::text[],
+    $6::text[],
+    $7::text[],
+    $8::text[],
+    $9::text[],
+    $10::text[],
+    $11::text[],
+    $12::text[]
+  ) with ordinality as "t" ("x1", "y1", "x2", "y2", "x3", "y3", "x4", "y4", "text", "boxScore", "textScore", "ord")
+order by
+  "ord""#,
     )
     .bind(asset_id)
     .bind(column(|row| row.x1))
@@ -156,10 +129,16 @@ select
     .bind(texts)
     .bind(column(|row| row.box_score))
     .bind(column(|row| row.text_score))
-    .bind(search_text)
-    .execute(executor)
+    .execute(&mut *tx)
     .await?;
-    Ok(())
+    sqlx::query(
+        r#"insert into "ocr_search" ("assetId", "text") values ($1, $2) on conflict ("assetId") do update set "text" = "excluded"."text""#,
+    )
+    .bind(asset_id)
+    .bind(search_text)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await
 }
 
 pub async fn get_for_ocr(

@@ -166,7 +166,10 @@ pub async fn reindex_vectors(
     )))
     .execute(pool)
     .await?;
-    let dim_size = get_dimension_size(pool, table, "embedding").await?;
+    let halfvec = format!(
+        "halfvec({})",
+        get_dimension_size(pool, table, "embedding").await?
+    );
     let lists = match lists.filter(|lists| *lists != 0) {
         Some(lists) => lists,
         None => {
@@ -195,18 +198,13 @@ pub async fn reindex_vectors(
             .execute(&mut *tx)
             .await?;
         sqlx::raw_sql(AssertSqlSafe(format!(
-            "ALTER TABLE {table} ADD COLUMN embedding real[] NOT NULL"
+            "ALTER TABLE {table} ADD COLUMN embedding {halfvec} NOT NULL"
         )))
         .execute(&mut *tx)
         .await?;
     }
     sqlx::raw_sql(AssertSqlSafe(format!(
-        "ALTER TABLE {table} ALTER COLUMN embedding SET DATA TYPE real[]"
-    )))
-    .execute(&mut *tx)
-    .await?;
-    sqlx::raw_sql(AssertSqlSafe(format!(
-        "\n        ALTER TABLE {table}\n        ALTER COLUMN embedding\n        SET DATA TYPE halfvec({dim_size})\n      "
+        "\n        ALTER TABLE {table}\n        ALTER COLUMN embedding\n        SET DATA TYPE {halfvec}\n        USING l2_normalize(embedding)::{halfvec}\n      "
     )))
     .execute(&mut *tx)
     .await?;

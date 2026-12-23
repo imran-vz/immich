@@ -99,12 +99,14 @@ pub async fn stream<S: SyncSink>(
         checkpoint_repo::reset_sync_progress(&ctx.db.api, session_id).await?;
     }
 
+    let max_ack_id = checkpoint_repo::get_max_ack(&ctx.db.api).await?;
+
     let mut tx = ctx
         .db
         .api
         .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ")
         .await?;
-    match stream_internal(auth, dto, &mut tx, sink).await {
+    match stream_internal(auth, dto, &mut tx, sink, max_ack_id).await {
         Ok(()) => {}
         Err(StreamError::Disconnected) => {
             tracing::debug!(target: LOG_CONTEXT, "Client closed the connection");
@@ -131,6 +133,7 @@ async fn stream_internal<S: SyncSink>(
     dto: &SyncStreamDto,
     conn: &mut PgConnection,
     sink: &mut S,
+    max_ack_id: String,
 ) -> Result<(), StreamError> {
     let session_id = session_or_throw(auth)?;
     if checkpoint_repo::is_pending_sync_reset(&mut *conn, session_id).await? {
@@ -143,19 +146,22 @@ async fn stream_internal<S: SyncSink>(
         .map(|row| (row.r#type, from_ack(&row.ack)))
         .collect();
 
-    if needs_full_sync(&checkpoints)? {
+    if needs_full_sync(&mut *conn, &checkpoints, session_id).await? {
         return send_reset(sink).await;
     }
 
     let now_id = checkpoint_repo::get_now(&mut *conn).await?;
     let mut run = Run {
-        sink,
+        response: Response {
+            sink,
+            checkpoints,
+            max_ack_id,
+        },
         conn,
         now_id,
         now_text: now_id.to_string(),
         user_id: auth.user.id,
         session_id,
-        checkpoints,
     };
 
     for request in SYNC_TYPES_ORDER {
@@ -165,10 +171,9 @@ async fn stream_internal<S: SyncSink>(
     }
 
     let ack = to_ack(SyncEntityType::SyncCompleteV1.as_str(), &run.now_text, None);
-    run.sink
-        .send(empty_line(SyncEntityType::SyncCompleteV1, &ack))
-        .await?;
-    Ok(())
+    run.response
+        .write(empty_line(SyncEntityType::SyncCompleteV1, &ack))
+        .await
 }
 
 fn js_parse_hex(text: &str) -> Option<f64> {
@@ -193,10 +198,25 @@ fn js_parse_hex(text: &str) -> Option<f64> {
     Some(if negative { -value } else { value })
 }
 
-fn needs_full_sync(checkpoints: &Checkpoints) -> Result<bool, StreamError> {
-    let Some(complete) = checkpoints.get(SyncEntityType::SyncCompleteV1.as_str()) else {
-        return Ok(false);
-    };
+async fn needs_full_sync(
+    conn: &mut PgConnection,
+    checkpoints: &Checkpoints,
+    session_id: Uuid,
+) -> Result<bool, StreamError> {
+    match checkpoints.get(SyncEntityType::SyncCompleteV1.as_str()) {
+        Some(complete) => is_complete_ack_stale(complete),
+        None => {
+            let oldest = checkpoint_repo::get_oldest(conn, session_id).await?;
+            Ok(oldest.is_some_and(|created_at| created_at < max_duration_ago()))
+        }
+    }
+}
+
+fn max_duration_ago() -> chrono::DateTime<chrono::Utc> {
+    chrono::Utc::now() - chrono::Duration::days(MAX_DAYS)
+}
+
+fn is_complete_ack_stale(complete: &SyncAck) -> Result<bool, StreamError> {
     let Some(update_id) = complete.update_id.as_deref() else {
         return Err(StreamError::Failed(ApiError::internal(anyhow::anyhow!(
             "Cannot read properties of undefined (reading 'replaceAll')"
@@ -207,8 +227,7 @@ fn needs_full_sync(checkpoints: &Checkpoints) -> Result<bool, StreamError> {
         return Ok(false);
     };
     #[allow(clippy::cast_precision_loss)]
-    let threshold =
-        (chrono::Utc::now() - chrono::Duration::days(MAX_DAYS)).timestamp_millis() as f64;
+    let threshold = max_duration_ago().timestamp_millis() as f64;
     Ok(milliseconds < threshold)
 }
 
@@ -234,6 +253,51 @@ fn is_entity_backfill_complete(create_id: &str, checkpoint: Option<&SyncAck>) ->
     })
 }
 
+fn limit_ack<'i>(
+    checkpoints: &'i Checkpoints,
+    max_ack_id: &'i str,
+    kind: SyncEntityType,
+    id: &'i str,
+) -> &'i str {
+    let current = checkpoints
+        .get(kind.as_str())
+        .and_then(|ack| ack.update_id.as_deref())
+        .filter(|current| !current.is_empty());
+    let limit = match current {
+        Some(current) if current > max_ack_id => current,
+        _ => max_ack_id,
+    };
+    if id < limit { id } else { limit }
+}
+
+struct Response<'a, S> {
+    sink: &'a mut S,
+    checkpoints: Checkpoints,
+    max_ack_id: String,
+}
+
+impl<S: SyncSink> Response<'_, S> {
+    fn limit_ack<'i>(&'i self, kind: SyncEntityType, id: &'i str) -> &'i str {
+        limit_ack(&self.checkpoints, &self.max_ack_id, kind, id)
+    }
+
+    async fn write(&mut self, line: Vec<u8>) -> Result<(), StreamError> {
+        self.sink.send(line).await?;
+        Ok(())
+    }
+
+    async fn send_ack(
+        &mut self,
+        ack_type: SyncEntityType,
+        id: &str,
+        extra_id: Option<&str>,
+    ) -> Result<(), StreamError> {
+        let ack = to_ack(ack_type.as_str(), self.limit_ack(ack_type, id), extra_id);
+        self.write(empty_line(SyncEntityType::SyncAckV1, &ack))
+            .await
+    }
+}
+
 fn get_start_id<'c>(create_id: &str, checkpoint: Option<&'c SyncAck>) -> Option<&'c str> {
     let checkpoint = checkpoint?;
     if checkpoint.update_id.as_deref() == Some(create_id) {
@@ -248,7 +312,7 @@ struct Emit<'k> {
     key: &'static str,
     keep_key: bool,
     prefix: Option<&'k str>,
-    first: Option<Vec<u8>>,
+    first: Option<(SyncEntityType, &'k str)>,
     map: Mapper,
 }
 
@@ -274,7 +338,7 @@ impl<'k> Emit<'k> {
 }
 
 async fn emit<S: SyncSink>(
-    sink: &mut S,
+    response: &mut Response<'_, S>,
     mut rows: Rows<'_>,
     spec: Emit<'_>,
 ) -> Result<(), StreamError> {
@@ -289,14 +353,20 @@ async fn emit<S: SyncSink>(
         let Some(data) = (spec.map)(data) else {
             continue;
         };
-        if let Some(line) = first.take() {
-            sink.send(line).await?;
+        if let Some((ack_type, ack_id)) = first.take() {
+            response.send_ack(ack_type, ack_id, None).await?;
         }
         let ack = match spec.prefix {
-            Some(create_id) => to_ack(spec.kind.as_str(), create_id, Some(&id)),
-            None => to_ack(spec.kind.as_str(), &id, None),
+            Some(create_id) => to_ack(
+                spec.kind.as_str(),
+                response.limit_ack(spec.kind, create_id),
+                Some(&id),
+            ),
+            None => to_ack(spec.kind.as_str(), response.limit_ack(spec.kind, &id), None),
         };
-        sink.send(line(spec.kind.as_str(), &data, &ack)).await?;
+        response
+            .write(line(spec.kind.as_str(), &data, &ack))
+            .await?;
     }
     Ok(())
 }
@@ -415,13 +485,12 @@ struct Backfill {
 }
 
 struct Run<'a, S> {
-    sink: &'a mut S,
+    response: Response<'a, S>,
     conn: &'a mut PgConnection,
     now_id: Uuid,
     now_text: String,
     user_id: Uuid,
     session_id: Uuid,
-    checkpoints: Checkpoints,
 }
 
 impl<S: SyncSink> Run<'_, S> {
@@ -474,73 +543,84 @@ impl<S: SyncSink> Run<'_, S> {
     }
 
     async fn auth_users(&mut self, kind: SyncEntityType, map: Mapper) -> Result<(), StreamError> {
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, kind);
+        let options = query_options(&self.response.checkpoints, self.now_id, self.user_id, kind);
         let rows = repo::auth_user_get_upserts(self.conn, options);
-        emit(self.sink, rows, Emit::upsert(kind, map)).await
+        emit(&mut self.response, rows, Emit::upsert(kind, map)).await
     }
 
     async fn users_v1(&mut self) -> Result<(), StreamError> {
         let delete = SyncEntityType::UserDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
-        emit(
-            self.sink,
-            repo::user_get_deletes(self.conn, options),
-            Emit::delete(delete),
-        )
-        .await?;
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
+        let rows = repo::user_get_deletes(self.conn, options);
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
         let upsert = SyncEntityType::UserV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, upsert);
-        emit(
-            self.sink,
-            repo::user_get_upserts(self.conn, options),
-            Emit::upsert(upsert, map_user),
-        )
-        .await
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            upsert,
+        );
+        let rows = repo::user_get_upserts(self.conn, options);
+        emit(&mut self.response, rows, Emit::upsert(upsert, map_user)).await
     }
 
     async fn partners_v1(&mut self) -> Result<(), StreamError> {
         let delete = SyncEntityType::PartnerDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
-        emit(
-            self.sink,
-            repo::partner_get_deletes(self.conn, options),
-            Emit::delete(delete),
-        )
-        .await?;
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
+        let rows = repo::partner_get_deletes(self.conn, options);
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
         let upsert = SyncEntityType::PartnerV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, upsert);
-        emit(
-            self.sink,
-            repo::partner_get_upserts(self.conn, options),
-            Emit::upsert(upsert, identity),
-        )
-        .await
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            upsert,
+        );
+        let rows = repo::partner_get_upserts(self.conn, options);
+        emit(&mut self.response, rows, Emit::upsert(upsert, identity)).await
     }
 
     async fn assets_v2(&mut self) -> Result<(), StreamError> {
         let delete = SyncEntityType::AssetDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
-        emit(
-            self.sink,
-            repo::asset_get_deletes(self.conn, options),
-            Emit::delete(delete),
-        )
-        .await?;
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
+        let rows = repo::asset_get_deletes(self.conn, options);
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
         let upsert = SyncEntityType::AssetV2;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, upsert);
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            upsert,
+        );
+        let rows = repo::asset_get_upserts(self.conn, options);
         emit(
-            self.sink,
-            repo::asset_get_upserts(self.conn, options),
+            &mut self.response,
+            rows,
             Emit::upsert(upsert, map_sync_asset_v2),
         )
         .await
     }
 
     async fn backfill(&mut self, spec: Backfill) -> Result<(), StreamError> {
-        let backfill_checkpoint = self.checkpoints.get(spec.kind.as_str()).cloned();
+        let backfill_checkpoint = self.response.checkpoints.get(spec.kind.as_str()).cloned();
         let created = SyncCreatedAfterOptions {
             now_id: self.now_id,
             user_id: self.user_id,
@@ -553,7 +633,11 @@ impl<S: SyncSink> Run<'_, S> {
             Entities::Partners => repo::partner_get_created_after(self.conn, created).await?,
         };
 
-        let upsert_checkpoint = self.checkpoints.get(spec.upsert_kind.as_str()).cloned();
+        let upsert_checkpoint = self
+            .response
+            .checkpoints
+            .get(spec.upsert_kind.as_str())
+            .cloned();
         if let Some(upsert_checkpoint) = upsert_checkpoint {
             let end_id = upsert_checkpoint.update_id.unwrap_or_default();
             for entity in entities {
@@ -569,19 +653,19 @@ impl<S: SyncSink> Run<'_, S> {
                 let rows = spec.query.stream(self.conn, options, entity.id);
                 let mut emit_spec = Emit::upsert(spec.kind, spec.map);
                 emit_spec.prefix = Some(&create_id);
-                emit(self.sink, rows, emit_spec).await?;
+                emit(&mut self.response, rows, emit_spec).await?;
 
-                let ack = to_ack(spec.kind.as_str(), &create_id, Some(COMPLETE_ID));
-                self.sink
-                    .send(empty_line(SyncEntityType::SyncAckV1, &ack))
+                self.response
+                    .send_ack(spec.kind, &create_id, Some(COMPLETE_ID))
                     .await?;
             }
         } else if let Some(last) = entities.last() {
             let create_id = last.create_id.to_string();
+            let limited = self.response.limit_ack(spec.kind, &create_id);
             let item = checkpoint_repo::CheckpointInsert {
                 session_id: self.session_id,
                 r#type: spec.kind.as_str().to_owned(),
-                ack: to_ack(spec.kind.as_str(), &create_id, Some(COMPLETE_ID)),
+                ack: to_ack(spec.kind.as_str(), limited, Some(COMPLETE_ID)),
             };
             checkpoint_repo::upsert_all(&mut *self.conn, std::slice::from_ref(&item)).await?;
         }
@@ -590,13 +674,14 @@ impl<S: SyncSink> Run<'_, S> {
 
     async fn partner_assets_v2(&mut self) -> Result<(), StreamError> {
         let delete = SyncEntityType::PartnerAssetDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
-        emit(
-            self.sink,
-            repo::partner_asset_get_deletes(self.conn, options),
-            Emit::delete(delete),
-        )
-        .await?;
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
+        let rows = repo::partner_asset_get_deletes(self.conn, options);
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
         self.backfill(Backfill {
             kind: SyncEntityType::PartnerAssetBackfillV2,
@@ -608,10 +693,16 @@ impl<S: SyncSink> Run<'_, S> {
         .await?;
 
         let upsert = SyncEntityType::PartnerAssetV2;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, upsert);
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            upsert,
+        );
+        let rows = repo::partner_asset_get_upserts(self.conn, options);
         emit(
-            self.sink,
-            repo::partner_asset_get_upserts(self.conn, options),
+            &mut self.response,
+            rows,
             Emit::upsert(upsert, map_sync_asset_v2),
         )
         .await
@@ -619,33 +710,36 @@ impl<S: SyncSink> Run<'_, S> {
 
     async fn asset_exifs_v1(&mut self) -> Result<(), StreamError> {
         let upsert = SyncEntityType::AssetExifV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, upsert);
-        emit(
-            self.sink,
-            repo::asset_exif_get_upserts(self.conn, options),
-            Emit::upsert(upsert, identity),
-        )
-        .await
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            upsert,
+        );
+        let rows = repo::asset_exif_get_upserts(self.conn, options);
+        emit(&mut self.response, rows, Emit::upsert(upsert, identity)).await
     }
 
     async fn asset_edits_v1(&mut self) -> Result<(), StreamError> {
         let delete = SyncEntityType::AssetEditDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
-        emit(
-            self.sink,
-            repo::asset_edit_get_deletes(self.conn, options),
-            Emit::delete(delete),
-        )
-        .await?;
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
+        let rows = repo::asset_edit_get_deletes(self.conn, options);
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
         let upsert = SyncEntityType::AssetEditV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, upsert);
-        emit(
-            self.sink,
-            repo::asset_edit_get_upserts(self.conn, options),
-            Emit::upsert(upsert, identity),
-        )
-        .await
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            upsert,
+        );
+        let rows = repo::asset_edit_get_upserts(self.conn, options);
+        emit(&mut self.response, rows, Emit::upsert(upsert, identity)).await
     }
 
     async fn partner_asset_exifs_v1(&mut self) -> Result<(), StreamError> {
@@ -659,43 +753,42 @@ impl<S: SyncSink> Run<'_, S> {
         .await?;
 
         let upsert = SyncEntityType::PartnerAssetExifV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, upsert);
-        emit(
-            self.sink,
-            repo::partner_asset_exif_get_upserts(self.conn, options),
-            Emit::upsert(upsert, identity),
-        )
-        .await
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            upsert,
+        );
+        let rows = repo::partner_asset_exif_get_upserts(self.conn, options);
+        emit(&mut self.response, rows, Emit::upsert(upsert, identity)).await
     }
 
     async fn albums(&mut self, kind: SyncEntityType, map: Mapper) -> Result<(), StreamError> {
         let delete = SyncEntityType::AlbumDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
-        emit(
-            self.sink,
-            repo::album_get_deletes(self.conn, options),
-            Emit::delete(delete),
-        )
-        .await?;
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
+        let rows = repo::album_get_deletes(self.conn, options);
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, kind);
-        emit(
-            self.sink,
-            repo::album_get_upserts(self.conn, options),
-            Emit::upsert(kind, map),
-        )
-        .await
+        let options = query_options(&self.response.checkpoints, self.now_id, self.user_id, kind);
+        let rows = repo::album_get_upserts(self.conn, options);
+        emit(&mut self.response, rows, Emit::upsert(kind, map)).await
     }
 
     async fn album_users_v1(&mut self) -> Result<(), StreamError> {
         let delete = SyncEntityType::AlbumUserDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
-        emit(
-            self.sink,
-            repo::album_user_get_deletes(self.conn, options),
-            Emit::delete(delete),
-        )
-        .await?;
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
+        let rows = repo::album_user_get_deletes(self.conn, options);
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
         self.backfill(Backfill {
             kind: SyncEntityType::AlbumUserBackfillV1,
@@ -707,13 +800,14 @@ impl<S: SyncSink> Run<'_, S> {
         .await?;
 
         let upsert = SyncEntityType::AlbumUserV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, upsert);
-        emit(
-            self.sink,
-            repo::album_user_get_upserts(self.conn, options),
-            Emit::upsert(upsert, identity),
-        )
-        .await
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            upsert,
+        );
+        let rows = repo::album_user_get_upserts(self.conn, options);
+        emit(&mut self.response, rows, Emit::upsert(upsert, identity)).await
     }
 
     async fn album_assets_v2(&mut self) -> Result<(), StreamError> {
@@ -728,21 +822,33 @@ impl<S: SyncSink> Run<'_, S> {
         })
         .await?;
 
-        if let Some(create_checkpoint) = self.checkpoints.get(create.as_str()) {
+        if let Some(create_checkpoint) = self.response.checkpoints.get(create.as_str()) {
             let upto = create_checkpoint.update_id.clone().unwrap_or_default();
-            let options = query_options(&self.checkpoints, self.now_id, self.user_id, update);
+            let options = query_options(
+                &self.response.checkpoints,
+                self.now_id,
+                self.user_id,
+                update,
+            );
             let rows = repo::album_asset_get_updates(self.conn, options, &upto);
-            emit(self.sink, rows, Emit::upsert(update, map_sync_asset_v2)).await?;
+            emit(
+                &mut self.response,
+                rows,
+                Emit::upsert(update, map_sync_asset_v2),
+            )
+            .await?;
         }
 
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, create);
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            create,
+        );
         let rows = repo::album_asset_get_creates(self.conn, options);
         let mut spec = Emit::upsert(create, map_sync_asset_v2);
-        spec.first = Some(empty_line(
-            SyncEntityType::SyncAckV1,
-            &to_ack(update.as_str(), &self.now_text, None),
-        ));
-        emit(self.sink, rows, spec).await
+        spec.first = Some((update, &self.now_text));
+        emit(&mut self.response, rows, spec).await
     }
 
     async fn album_asset_exifs_v1(&mut self) -> Result<(), StreamError> {
@@ -757,32 +863,40 @@ impl<S: SyncSink> Run<'_, S> {
         })
         .await?;
 
-        if let Some(create_checkpoint) = self.checkpoints.get(create.as_str()) {
+        if let Some(create_checkpoint) = self.response.checkpoints.get(create.as_str()) {
             let upto = create_checkpoint.update_id.clone().unwrap_or_default();
-            let options = query_options(&self.checkpoints, self.now_id, self.user_id, update);
+            let options = query_options(
+                &self.response.checkpoints,
+                self.now_id,
+                self.user_id,
+                update,
+            );
             let rows = repo::album_asset_exif_get_updates(self.conn, options, &upto);
-            emit(self.sink, rows, Emit::upsert(update, identity)).await?;
+            emit(&mut self.response, rows, Emit::upsert(update, identity)).await?;
         }
 
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, create);
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            create,
+        );
         let rows = repo::album_asset_exif_get_creates(self.conn, options);
         let mut spec = Emit::upsert(create, identity);
-        spec.first = Some(empty_line(
-            SyncEntityType::SyncAckV1,
-            &to_ack(update.as_str(), &self.now_text, None),
-        ));
-        emit(self.sink, rows, spec).await
+        spec.first = Some((update, &self.now_text));
+        emit(&mut self.response, rows, spec).await
     }
 
     async fn album_to_assets_v1(&mut self) -> Result<(), StreamError> {
         let delete = SyncEntityType::AlbumToAssetDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
-        emit(
-            self.sink,
-            repo::album_to_asset_get_deletes(self.conn, options),
-            Emit::delete(delete),
-        )
-        .await?;
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
+        let rows = repo::album_to_asset_get_deletes(self.conn, options);
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
         self.backfill(Backfill {
             kind: SyncEntityType::AlbumToAssetBackfillV1,
@@ -794,82 +908,84 @@ impl<S: SyncSink> Run<'_, S> {
         .await?;
 
         let upsert = SyncEntityType::AlbumToAssetV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, upsert);
-        emit(
-            self.sink,
-            repo::album_to_asset_get_upserts(self.conn, options),
-            Emit::upsert(upsert, identity),
-        )
-        .await
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            upsert,
+        );
+        let rows = repo::album_to_asset_get_upserts(self.conn, options);
+        emit(&mut self.response, rows, Emit::upsert(upsert, identity)).await
     }
 
     async fn memories(&mut self, kind: SyncEntityType, map: Mapper) -> Result<(), StreamError> {
         let delete = SyncEntityType::MemoryDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
-        emit(
-            self.sink,
-            repo::memory_get_deletes(self.conn, options),
-            Emit::delete(delete),
-        )
-        .await?;
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
+        let rows = repo::memory_get_deletes(self.conn, options);
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, kind);
-        emit(
-            self.sink,
-            repo::memory_get_upserts(self.conn, options),
-            Emit::upsert(kind, map),
-        )
-        .await
+        let options = query_options(&self.response.checkpoints, self.now_id, self.user_id, kind);
+        let rows = repo::memory_get_upserts(self.conn, options);
+        emit(&mut self.response, rows, Emit::upsert(kind, map)).await
     }
 
     async fn memory_assets(&mut self, kind: SyncEntityType) -> Result<(), StreamError> {
         let delete = SyncEntityType::MemoryToAssetDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
-        emit(
-            self.sink,
-            repo::memory_to_asset_get_deletes(self.conn, options),
-            Emit::delete(delete),
-        )
-        .await?;
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
+        let rows = repo::memory_to_asset_get_deletes(self.conn, options);
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, kind);
+        let options = query_options(&self.response.checkpoints, self.now_id, self.user_id, kind);
         let rows = if kind == SyncEntityType::MemoryToAssetV1 {
             repo::memory_to_asset_get_upserts_v1(self.conn, options)
         } else {
             repo::memory_to_asset_get_upserts(self.conn, options)
         };
-        emit(self.sink, rows, Emit::upsert(kind, identity)).await
+        emit(&mut self.response, rows, Emit::upsert(kind, identity)).await
     }
 
     async fn stacks_v1(&mut self) -> Result<(), StreamError> {
         let delete = SyncEntityType::StackDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
-        emit(
-            self.sink,
-            repo::stack_get_deletes(self.conn, options),
-            Emit::delete(delete),
-        )
-        .await?;
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
+        let rows = repo::stack_get_deletes(self.conn, options);
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
         let upsert = SyncEntityType::StackV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, upsert);
-        emit(
-            self.sink,
-            repo::stack_get_upserts(self.conn, options),
-            Emit::upsert(upsert, identity),
-        )
-        .await
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            upsert,
+        );
+        let rows = repo::stack_get_upserts(self.conn, options);
+        emit(&mut self.response, rows, Emit::upsert(upsert, identity)).await
     }
 
     async fn partner_stacks_v1(&mut self) -> Result<(), StreamError> {
         let delete = SyncEntityType::PartnerStackDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
-        emit(
-            self.sink,
-            repo::partner_stack_get_deletes(self.conn, options),
-            Emit::delete(delete),
-        )
-        .await?;
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
+        let rows = repo::partner_stack_get_deletes(self.conn, options);
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
         self.backfill(Backfill {
             kind: SyncEntityType::PartnerStackBackfillV1,
@@ -881,99 +997,129 @@ impl<S: SyncSink> Run<'_, S> {
         .await?;
 
         let upsert = SyncEntityType::PartnerStackV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, upsert);
-        emit(
-            self.sink,
-            repo::partner_stack_get_upserts(self.conn, options),
-            Emit::upsert(upsert, identity),
-        )
-        .await
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            upsert,
+        );
+        let rows = repo::partner_stack_get_upserts(self.conn, options);
+        emit(&mut self.response, rows, Emit::upsert(upsert, identity)).await
     }
 
     async fn people_v1(&mut self) -> Result<(), StreamError> {
         let delete = SyncEntityType::PersonDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
-        emit(
-            self.sink,
-            repo::person_get_deletes(self.conn, options),
-            Emit::delete(delete),
-        )
-        .await?;
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
+        let rows = repo::person_get_deletes(self.conn, options);
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
         let upsert = SyncEntityType::PersonV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, upsert);
-        emit(
-            self.sink,
-            repo::person_get_upserts(self.conn, options),
-            Emit::upsert(upsert, identity),
-        )
-        .await
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            upsert,
+        );
+        let rows = repo::person_get_upserts(self.conn, options);
+        emit(&mut self.response, rows, Emit::upsert(upsert, identity)).await
     }
 
     async fn asset_faces(&mut self, kind: SyncEntityType) -> Result<(), StreamError> {
         let delete = SyncEntityType::AssetFaceDeleteV1;
         let v3 = kind == SyncEntityType::AssetFaceV3;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
         let rows = if v3 {
             repo::asset_face_get_deletes_v3(self.conn, options)
         } else {
             repo::asset_face_get_deletes_v2(self.conn, options)
         };
-        emit(self.sink, rows, Emit::delete(delete)).await?;
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, kind);
+        let options = query_options(&self.response.checkpoints, self.now_id, self.user_id, kind);
         let rows = if v3 {
             repo::asset_face_get_upserts_v3(self.conn, options)
         } else {
             repo::asset_face_get_upserts_v2(self.conn, options)
         };
-        emit(self.sink, rows, Emit::upsert(kind, identity)).await
+        emit(&mut self.response, rows, Emit::upsert(kind, identity)).await
     }
 
     async fn user_metadata_v1(&mut self) -> Result<(), StreamError> {
         let delete = SyncEntityType::UserMetadataDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
-        emit(
-            self.sink,
-            repo::user_metadata_get_deletes(self.conn, options),
-            Emit::delete(delete),
-        )
-        .await?;
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
+        let rows = repo::user_metadata_get_deletes(self.conn, options);
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
         let upsert = SyncEntityType::UserMetadataV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, upsert);
-        emit(
-            self.sink,
-            repo::user_metadata_get_upserts(self.conn, options),
-            Emit::upsert(upsert, identity),
-        )
-        .await
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            upsert,
+        );
+        let rows = repo::user_metadata_get_upserts(self.conn, options);
+        emit(&mut self.response, rows, Emit::upsert(upsert, identity)).await
     }
 
     async fn asset_metadata_v1(&mut self) -> Result<(), StreamError> {
         let delete = SyncEntityType::AssetMetadataDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
         let rows = repo::asset_metadata_get_deletes(self.conn, options, self.user_id);
-        emit(self.sink, rows, Emit::delete(delete)).await?;
+        emit(&mut self.response, rows, Emit::delete(delete)).await?;
 
         let upsert = SyncEntityType::AssetMetadataV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, upsert);
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            upsert,
+        );
         let rows = repo::asset_metadata_get_upserts(self.conn, options, self.user_id);
-        emit(self.sink, rows, Emit::upsert(upsert, identity)).await
+        emit(&mut self.response, rows, Emit::upsert(upsert, identity)).await
     }
 
     async fn asset_ocr_v1(&mut self) -> Result<(), StreamError> {
         let delete = SyncEntityType::AssetOcrDeleteV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, delete);
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            delete,
+        );
         let rows = repo::asset_ocr_get_deletes(self.conn, options, self.user_id);
         let mut spec = Emit::delete(delete);
         spec.keep_key = true;
-        emit(self.sink, rows, spec).await?;
+        emit(&mut self.response, rows, spec).await?;
 
         let upsert = SyncEntityType::AssetOcrV1;
-        let options = query_options(&self.checkpoints, self.now_id, self.user_id, upsert);
+        let options = query_options(
+            &self.response.checkpoints,
+            self.now_id,
+            self.user_id,
+            upsert,
+        );
         let rows = repo::asset_ocr_get_upserts(self.conn, options, self.user_id);
-        emit(self.sink, rows, Emit::upsert(upsert, identity)).await
+        emit(&mut self.response, rows, Emit::upsert(upsert, identity)).await
     }
 
     async fn pending_reset_v1(&mut self, dto: &SyncStreamDto) -> Result<(), StreamError> {
@@ -991,14 +1137,14 @@ impl<S: SyncSink> Run<'_, S> {
                 request.as_str(),
                 None,
             );
-            self.sink
-                .send(line(
+            self.response
+                .write(line(
                     SyncEntityType::SyncPendingResetV1.as_str(),
                     &data,
                     &ack,
                 ))
                 .await?;
-            self.checkpoints.remove(entity.as_str());
+            self.response.checkpoints.remove(entity.as_str());
         }
         Ok(())
     }
@@ -1021,21 +1167,40 @@ mod tests {
 
     #[test]
     fn full_sync_after_thirty_days() {
-        let mut checkpoints = Checkpoints::new();
-        assert!(matches!(needs_full_sync(&checkpoints), Ok(false)));
-        checkpoints.insert(
-            "SyncCompleteV1".to_owned(),
-            from_ack("SyncCompleteV1|00000000-0000-7000-8000-000000000000"),
-        );
-        assert!(matches!(needs_full_sync(&checkpoints), Ok(true)));
+        let old = from_ack("SyncCompleteV1|00000000-0000-7000-8000-000000000000");
+        assert!(matches!(is_complete_ack_stale(&old), Ok(true)));
         let millis = chrono::Utc::now().timestamp_millis();
         let hex = format!("{millis:012x}");
         let recent = format!("{}-{}-7000-8000-000000000000", &hex[..8], &hex[8..12]);
+        let recent = from_ack(&format!("SyncCompleteV1|{recent}"));
+        assert!(matches!(is_complete_ack_stale(&recent), Ok(false)));
+    }
+
+    #[test]
+    fn limits_acks_to_the_max_ack_or_the_current_checkpoint() {
+        let max = "0190a1b2-c3d4-7000-8000-000000000000";
+        let below = "0190a1b2-c3d3-7fff-8000-000000000000";
+        let above = "0190a1b2-c3d5-7000-8000-000000000000";
+        let further = "0190a1b2-c3d6-7000-8000-000000000000";
+        let mut checkpoints = Checkpoints::new();
+        let kind = SyncEntityType::AssetV2;
+        assert_eq!(limit_ack(&checkpoints, max, kind, below), below);
+        assert_eq!(limit_ack(&checkpoints, max, kind, above), max);
         checkpoints.insert(
-            "SyncCompleteV1".to_owned(),
-            from_ack(&format!("SyncCompleteV1|{recent}")),
+            kind.as_str().to_owned(),
+            from_ack(&format!("AssetV2|{above}")),
         );
-        assert!(matches!(needs_full_sync(&checkpoints), Ok(false)));
+        assert_eq!(limit_ack(&checkpoints, max, kind, further), above);
+        assert_eq!(limit_ack(&checkpoints, max, kind, below), below);
+        assert_eq!(
+            limit_ack(&checkpoints, max, SyncEntityType::AssetDeleteV1, further),
+            max
+        );
+        checkpoints.insert(
+            kind.as_str().to_owned(),
+            from_ack(&format!("AssetV2|{below}")),
+        );
+        assert_eq!(limit_ack(&checkpoints, max, kind, further), max);
     }
 
     #[test]

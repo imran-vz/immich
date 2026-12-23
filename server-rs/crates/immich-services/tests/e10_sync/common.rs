@@ -342,19 +342,13 @@ impl SyncTest {
     }
 
     pub async fn insert(&self, table: &str, values: Value) -> Value {
-        let Value::Object(map) = values else {
-            panic!("insert expects an object");
-        };
-        let columns: Vec<String> = map.keys().map(|key| format!("\"{key}\"")).collect();
-        let columns = columns.join(", ");
-        let record = sql_literal(&Value::Object(map));
-        let sql = format!(
-            "insert into \"{table}\" ({columns}) select {columns} from json_populate_record(null::\"{table}\", {record}::json) returning to_jsonb(\"{table}\".*)"
-        );
-        sqlx::query_scalar::<_, Value>(AssertSqlSafe(sql.clone()))
-            .fetch_one(&self.ctx.db.api)
+        insert_with(&self.ctx.db.api, table, values).await
+    }
+
+    pub async fn connection(&self) -> PgConnection {
+        PgConnection::connect(&db_url(&self.name))
             .await
-            .unwrap_or_else(|error| panic!("{sql}: {error}"))
+            .expect("connection")
     }
 
     pub async fn new_cluster_group(&self) -> String {
@@ -434,23 +428,7 @@ impl SyncTest {
     }
 
     pub async fn new_asset(&self, overrides: Value) -> Value {
-        let now = now_iso();
-        let mut values = json!({
-            "id": new_uuid(),
-            "originalFileName": "",
-            "checksum": random_hex(32),
-            "checksumAlgorithm": "sha1",
-            "type": "IMAGE",
-            "originalPath": "/path/to/something.jpg",
-            "isFavorite": false,
-            "fileCreatedAt": now,
-            "fileModifiedAt": now,
-            "localDateTime": now,
-            "visibility": "timeline",
-            "isEdited": false,
-        });
-        merge(&mut values, overrides);
-        self.insert("asset", values).await
+        self.insert("asset", asset_values(overrides)).await
     }
 
     pub async fn new_exif(&self, values: Value) -> Value {
@@ -685,6 +663,42 @@ impl SyncTest {
         let response = self.sync_stream(auth, types).await;
         assert_sync_response(&response, &[]);
     }
+}
+
+pub async fn insert_with(executor: impl sqlx::PgExecutor<'_>, table: &str, values: Value) -> Value {
+    let Value::Object(map) = values else {
+        panic!("insert expects an object");
+    };
+    let columns: Vec<String> = map.keys().map(|key| format!("\"{key}\"")).collect();
+    let columns = columns.join(", ");
+    let record = sql_literal(&Value::Object(map));
+    let sql = format!(
+        "insert into \"{table}\" ({columns}) select {columns} from json_populate_record(null::\"{table}\", {record}::json) returning to_jsonb(\"{table}\".*)"
+    );
+    sqlx::query_scalar::<_, Value>(AssertSqlSafe(sql.clone()))
+        .fetch_one(executor)
+        .await
+        .unwrap_or_else(|error| panic!("{sql}: {error}"))
+}
+
+pub fn asset_values(overrides: Value) -> Value {
+    let now = now_iso();
+    let mut values = json!({
+        "id": new_uuid(),
+        "originalFileName": "",
+        "checksum": random_hex(32),
+        "checksumAlgorithm": "sha1",
+        "type": "IMAGE",
+        "originalPath": "/path/to/something.jpg",
+        "isFavorite": false,
+        "fileCreatedAt": now,
+        "fileModifiedAt": now,
+        "localDateTime": now,
+        "visibility": "timeline",
+        "isEdited": false,
+    });
+    merge(&mut values, overrides);
+    values
 }
 
 pub fn merge(target: &mut Value, overrides: Value) {

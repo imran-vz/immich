@@ -122,7 +122,7 @@
       "/asset > POST /assets > should extract motionphoto video from formats/motionphoto/pixel-6-pro.jpg": "passed",
       "/asset > POST /assets > should extract motionphoto video from formats/motionphoto/pixel-8a.jpg": "passed",
       "/asset > POST /assets > should extract motionphoto video from formats/motionphoto/samsung-one-ui-5.jpg": "passed",
-      "/asset > POST /assets > should extract motionphoto video from formats/motionphoto/samsung-one-ui-6.he\u2026": "passed",
+      "/asset > POST /assets > should extract motionphoto video from formats/motionphoto/samsung-one-ui-6.he…": "passed",
       "/asset > POST /assets > should extract motionphoto video from formats/motionphoto/samsung-one-ui-6.jpg": "passed",
       "/asset > POST /assets > should handle a duplicate": "passed",
       "/asset > POST /assets > should not upload an asset if it would exceed the quota": "passed",

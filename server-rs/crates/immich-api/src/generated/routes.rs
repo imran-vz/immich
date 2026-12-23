@@ -51,6 +51,7 @@ pub const ROUTE_TEMPLATES: &[&str] = &[
     "/api/albums/statistics",
     "/api/albums/{id}",
     "/api/albums/{id}/assets",
+    "/api/albums/{id}/contributions",
     "/api/albums/{id}/map-markers",
     "/api/albums/{id}/user/{userId}",
     "/api/albums/{id}/users",
@@ -349,6 +350,10 @@ pub fn router() -> Router<Ctx> {
         .route(
             "/api/albums/{id}/assets",
             delete(remove_asset_from_album).put(add_assets_to_album),
+        )
+        .route(
+            "/api/albums/{id}/contributions",
+            get(get_album_contributions),
         )
         .route("/api/albums/{id}/map-markers", get(get_album_map_markers))
         .route(
@@ -1723,6 +1728,24 @@ async fn add_assets_to_album_inner(ctx: &Ctx, call: &mut Call) -> ApiResult<Resp
     let auth = call.authenticate(ctx).await?;
     let input = call.parse(immich_openapi::AddAssetsToAlbumRequest::parse)?;
     let output = handlers::albums::add_assets_to_album(ctx, auth, &mut call.req, input).await?;
+    call.json(ctx, &output)
+}
+
+async fn get_album_contributions(State(ctx): State<Ctx>, request: Request) -> Response {
+    let mut call = Call::new(OperationId::GetAlbumContributions, request).await;
+    let correlation_id = call.correlation_id();
+    let result = immich_services::resource::with_correlation_id(
+        correlation_id,
+        get_album_contributions_inner(&ctx, &mut call),
+    )
+    .await;
+    call.finish(result).await
+}
+
+async fn get_album_contributions_inner(ctx: &Ctx, call: &mut Call) -> ApiResult<Response> {
+    let auth = call.authenticate(ctx).await?;
+    let input = call.params(immich_openapi::GetAlbumContributionsParams::parse)?;
+    let output = handlers::albums::get_album_contributions(ctx, auth, &mut call.req, input).await?;
     call.json(ctx, &output)
 }
 

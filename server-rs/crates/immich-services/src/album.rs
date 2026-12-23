@@ -160,6 +160,17 @@ pub async fn get(ctx: &Ctx, auth: &Auth, id: Uuid) -> ApiResult<AlbumResponseDto
     Ok(dto)
 }
 
+pub async fn get_contributions(
+    ctx: &Ctx,
+    auth: &Auth,
+    id: Uuid,
+) -> ApiResult<Vec<ContributorCountResponseDto>> {
+    require_access(ctx, auth, Permission::AlbumRead, &[id]).await?;
+
+    let rows = repo::get_contributor_counts(&ctx.db.api, id).await?;
+    Ok(rows.iter().map(mapper::map_contributor_count).collect())
+}
+
 pub async fn get_map_markers(
     ctx: &Ctx,
     auth: &Auth,
@@ -491,7 +502,7 @@ pub async fn remove_assets(
 
     let album = find_or_fail(ctx, id, auth.user_id()).await?;
 
-    let can_always_remove = check_access(ctx, auth, Permission::AlbumDelete, &[id]).await?;
+    let can_always_remove = check_access(ctx, auth, Permission::AlbumAssetDelete, &[id]).await?;
     let mut existing = repo::get_asset_ids(&ctx.db.api, id, &dto.ids).await?;
     let allowed = if can_always_remove.contains(&id) {
         existing.clone()

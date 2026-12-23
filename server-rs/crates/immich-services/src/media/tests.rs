@@ -49,19 +49,6 @@ fn face_crops_match_node() {
 }
 
 #[test]
-fn srgb_detection_matches_node() {
-    assert!(is_srgb(Some("sRGB"), None, None));
-    assert!(is_srgb(None, Some("sRGB v1.31"), None));
-    assert!(is_srgb(None, None, Some(8)));
-    assert!(is_srgb(None, None, None));
-    assert!(!is_srgb(Some("Adobe RGB"), None, None));
-    assert!(!is_srgb(None, Some("sP3C"), None));
-    assert!(!is_srgb(None, None, Some(16)));
-    assert!(is_srgb(Some("sRGB"), None, Some(16)));
-    assert!(is_srgb(None, Some("sRGB"), Some(16)));
-}
-
-#[test]
 fn image_config_parses_defaults() {
     let defaults = crate::system_config::defaults();
     let config: Option<ImageConfig> = defaults

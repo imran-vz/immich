@@ -255,12 +255,16 @@ fn validate_f64(value: f64) -> Option<f64> {
     validate_number(Some(&TagValue::Number(value)))
 }
 
-fn validate_range(value: Option<&TagValue>, min: f64, max: f64) -> Option<f64> {
-    let value = validate_number(value)?;
-    if value < min || value > max {
-        return None;
-    }
-    Some(js::round(value))
+fn get_rating(value: Option<&TagValue>) -> Option<f64> {
+    let rating = match value.map(first_of_array) {
+        Some(TagValue::Bool(flag)) => f64::from(u8::from(*flag)),
+        other => js::round(validate_number(other)?),
+    };
+    ((-1.0..=5.0).contains(&rating) && rating != 0.0).then_some(rating)
+}
+
+fn get_dimension(value: Option<&TagValue>) -> Option<f64> {
+    validate_number(value).filter(|value| js::is_integer(*value) && *value > 0.0)
 }
 
 fn tag<'a>(tags: &'a Tags, name: &str) -> Option<&'a TagValue> {
@@ -546,12 +550,12 @@ pub fn build(
     let mtime = input.stats.mtime()?;
     let (width, height) = match input.dimensions {
         Some((width, height)) => (
-            Some(TagValue::Number(width)),
-            Some(TagValue::Number(height)),
+            get_dimension(Some(&TagValue::Number(width))),
+            get_dimension(Some(&TagValue::Number(height))),
         ),
         None => (
-            tags.get("ImageWidth").cloned(),
-            tags.get("ImageHeight").cloned(),
+            get_dimension(tags.get("ImageWidth")),
+            get_dimension(tags.get("ImageHeight")),
         ),
     };
     let geo_point = has_geo(tags);
@@ -560,10 +564,7 @@ pub fn build(
     let iso_source = truthy(tags, "RecommendedExposureIndex")
         .or_else(|| truthy(tags, "StandardOutputSensitivity"))
         .or_else(|| tags.get("ISO"));
-    let rating = match tags.get("Rating") {
-        Some(TagValue::Number(value)) if *value == 0.0 => None,
-        other => validate_range(other, 1.0, 5.0),
-    };
+    let rating = get_rating(tags.get("Rating"));
     let description = ["ImageDescription", "Description"]
         .iter()
         .find_map(|name| truthy(tags, name))
@@ -593,8 +594,8 @@ pub fn build(
         state: geo.state,
         city: geo.city,
         file_size_in_byte: input.stats.size,
-        exif_image_height: validate_number(height.as_ref()),
-        exif_image_width: validate_number(width.as_ref()),
+        exif_image_height: height,
+        exif_image_width: width,
         orientation: orientation_text(tags),
         projection_type: projection_type(tags)?,
         bits_per_sample: bits_per_sample(tags),
@@ -620,16 +621,11 @@ pub fn build(
     };
 
     let sidewards = is_orientation_sidewards(tags.get("Orientation"));
-    let asset_width = validate_number(if sidewards {
-        height.as_ref()
+    let (asset_width, asset_height) = if sidewards {
+        (height, width)
     } else {
-        width.as_ref()
-    });
-    let asset_height = validate_number(if sidewards {
-        width.as_ref()
-    } else {
-        height.as_ref()
-    });
+        (width, height)
+    };
     let asset = AssetMetadataUpdate {
         duration: duration_ms(tags),
         local_date_time: dates.local_date_time,

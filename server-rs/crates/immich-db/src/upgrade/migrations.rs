@@ -141,6 +141,15 @@ pub const PORTED_MIGRATIONS: &[PortedMigration] = &[
             r#"UPDATE "api_key" SET "permissions" = array_remove("permissions", 'asset.replace')"#,
         ],
     },
+    PortedMigration {
+        name: "1797803890000-NullNonPositiveDimensions",
+        statements: &[
+            r#"UPDATE "asset" SET "width" = NULL WHERE "width" <= 0"#,
+            r#"UPDATE "asset" SET "height" = NULL WHERE "height" <= 0"#,
+            r#"UPDATE "asset_exif" SET "exifImageWidth" = NULL WHERE "exifImageWidth" <= 0"#,
+            r#"UPDATE "asset_exif" SET "exifImageHeight" = NULL WHERE "exifImageHeight" <= 0"#,
+        ],
+    },
 ];
 
 pub fn find(name: &str) -> Option<&'static PortedMigration> {
@@ -174,6 +183,7 @@ mod tests {
         "1797011494026-AddAssetVideoTimeBaseNum",
         "1797014469784-CreateAssetUploadTable",
         "1797515777101-RemoveAssetReplacePermission",
+        "1797803890000-NullNonPositiveDimensions",
     ];
 
     fn cooked_templates(source: &str) -> Vec<String> {
@@ -241,6 +251,7 @@ mod tests {
             "1792568637987-AddAssetOwnerIdUpdateIdIndex"
         );
         assert!(find("1797515777101-RemoveAssetReplacePermission").is_some());
+        assert!(find("1797803890000-NullNonPositiveDimensions").is_some());
         assert!(find("1792568637987-AddAssetOwnerIdUpdateIdIndex").is_none());
     }
 }

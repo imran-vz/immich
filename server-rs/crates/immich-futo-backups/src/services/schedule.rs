@@ -393,7 +393,12 @@ impl Orchestrator {
             tokio::time::sleep(SCHEDULE_REPORT_RETRY).await;
             if let Some(orchestrator) = Orchestrator::upgrade(&weak) {
                 *lock(&orchestrator.schedules.report_retry) = None;
-                let _ = orchestrator.report_schedules().await;
+                if let Err(error) = orchestrator.report_schedules().await {
+                    orchestrator.submit_structured_log(
+                        "Failed to report backup schedules",
+                        json!({ "error": crate::cloud::error_value(&error) }),
+                    );
+                }
             }
         }));
     }
