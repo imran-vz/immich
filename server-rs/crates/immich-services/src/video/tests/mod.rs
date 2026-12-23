@@ -1,4 +1,5 @@
 mod rotation;
+mod thumbnail;
 
 use std::collections::BTreeSet;
 use std::future::Future;

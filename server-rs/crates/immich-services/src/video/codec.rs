@@ -566,16 +566,20 @@ impl CodecConfig {
         audio: Option<&AudioStreamInfo>,
     ) -> Vec<String> {
         match self.encoder {
-            Encoder::Thumbnail => strings([
-                "-frames:v",
-                "1",
-                "-c:v",
-                "png",
-                "-compression_level",
-                "0",
-                "-f",
-                "image2pipe",
-            ]),
+            Encoder::Thumbnail => {
+                let mut options = vec!["-map".to_owned(), format!("0:{}", video.index)];
+                options.extend(strings([
+                    "-frames:v",
+                    "1",
+                    "-c:v",
+                    "png",
+                    "-compression_level",
+                    "0",
+                    "-f",
+                    "image2pipe",
+                ]));
+                options
+            }
             Encoder::NvencSwDecode | Encoder::NvencHwDecode => {
                 let mut options = strings([
                     "-tune",
