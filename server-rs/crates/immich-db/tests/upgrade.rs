@@ -28,6 +28,7 @@ const NODE_SOURCES: &[(&str, &str)] = node_sources![
     "1797014469784-CreateAssetUploadTable",
     "1797515777101-RemoveAssetReplacePermission",
     "1797803890000-NullNonPositiveDimensions",
+    "1797954110099-UpdateOcrPendingResetTrigger",
 ];
 
 const SNAPSHOT_QUERIES: &[&str] = &[

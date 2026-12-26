@@ -150,6 +150,25 @@ pub const PORTED_MIGRATIONS: &[PortedMigration] = &[
             r#"UPDATE "asset_exif" SET "exifImageHeight" = NULL WHERE "exifImageHeight" <= 0"#,
         ],
     },
+    PortedMigration {
+        name: "1797954110099-UpdateOcrPendingResetTrigger",
+        statements: &[
+            r#"CREATE OR REPLACE FUNCTION asset_ocr_set_is_pending_reset()
+  RETURNS TRIGGER
+  LANGUAGE PLPGSQL
+  AS $$
+    BEGIN
+      INSERT INTO session_sync_checkpoint ("sessionId", "type", "ack", "isPendingReset")
+      SELECT "id", 'AssetOcrV1', 'AssetOcrV1|00000000-0000-0000-0000-000000000000', true
+      FROM session
+      FOR KEY SHARE SKIP LOCKED
+      ON CONFLICT ("sessionId", "type") DO UPDATE SET "isPendingReset" = true;
+      RETURN NULL;
+    END
+  $$;"#,
+            r#"UPDATE "migration_overrides" SET "value" = '{"type":"function","name":"asset_ocr_set_is_pending_reset","sql":"CREATE OR REPLACE FUNCTION asset_ocr_set_is_pending_reset()\n  RETURNS TRIGGER\n  LANGUAGE PLPGSQL\n  AS $$\n    BEGIN\n      INSERT INTO session_sync_checkpoint (\"sessionId\", \"type\", \"ack\", \"isPendingReset\")\n      SELECT \"id\", ''AssetOcrV1'', ''AssetOcrV1|00000000-0000-0000-0000-000000000000'', true\n      FROM session\n      FOR KEY SHARE SKIP LOCKED\n      ON CONFLICT (\"sessionId\", \"type\") DO UPDATE SET \"isPendingReset\" = true;\n      RETURN NULL;\n    END\n  $$;"}'::jsonb WHERE "name" = 'function_asset_ocr_set_is_pending_reset';"#,
+        ],
+    },
 ];
 
 pub fn find(name: &str) -> Option<&'static PortedMigration> {
@@ -184,6 +203,7 @@ mod tests {
         "1797014469784-CreateAssetUploadTable",
         "1797515777101-RemoveAssetReplacePermission",
         "1797803890000-NullNonPositiveDimensions",
+        "1797954110099-UpdateOcrPendingResetTrigger",
     ];
 
     fn cooked_templates(source: &str) -> Vec<String> {
@@ -252,6 +272,7 @@ mod tests {
         );
         assert!(find("1797515777101-RemoveAssetReplacePermission").is_some());
         assert!(find("1797803890000-NullNonPositiveDimensions").is_some());
+        assert!(find("1797954110099-UpdateOcrPendingResetTrigger").is_some());
         assert!(find("1792568637987-AddAssetOwnerIdUpdateIdIndex").is_none());
     }
 }

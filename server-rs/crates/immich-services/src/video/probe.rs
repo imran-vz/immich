@@ -673,6 +673,18 @@ displaymatrix=\n00000000:            0       65536           0\nrotation=-90\n[/
     }
 
     #[test]
+    fn maps_aac_profiles_and_rejects_unknown_ones() {
+        for (profile, expected) in [("LC", Some(2)), ("HE-AAC", Some(5)), ("-1", None)] {
+            let output = format!(
+                "[STREAM]\nindex=0\ncodec_name=aac\nprofile={profile}\ncodec_type=audio\n[/STREAM]\n\
+[FORMAT]\nformat_name=mov\nformat_long_name=QuickTime / MOV\n[/FORMAT]\n"
+            );
+            let info = to_video_info(&parse_ffprobe_output(&output), false);
+            assert_eq!(info.audio_streams[0].profile, expected, "{profile}");
+        }
+    }
+
+    #[test]
     fn parses_packets() {
         let output = "0,512,K__\n512,512,__\n1024,512,_D\n1536,512,K_\n";
         let info = parse_packets(output);

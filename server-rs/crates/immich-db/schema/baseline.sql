@@ -424,9 +424,11 @@ CREATE FUNCTION public.asset_ocr_set_is_pending_reset() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
     BEGIN
-      UPDATE session_sync_checkpoint
-      SET "isPendingReset" = true
-      WHERE type = 'AssetOcrV1';
+      INSERT INTO session_sync_checkpoint ("sessionId", "type", "ack", "isPendingReset")
+      SELECT "id", 'AssetOcrV1', 'AssetOcrV1|00000000-0000-0000-0000-000000000000', true
+      FROM session
+      FOR KEY SHARE SKIP LOCKED
+      ON CONFLICT ("sessionId", "type") DO UPDATE SET "isPendingReset" = true;
       RETURN NULL;
     END
   $$;
@@ -2161,6 +2163,7 @@ INSERT INTO public.kysely_migrations VALUES ('1797011494026-AddAssetVideoTimeBas
 INSERT INTO public.kysely_migrations VALUES ('1797014469784-CreateAssetUploadTable', '2026-12-18T19:39:52.418Z');
 INSERT INTO public.kysely_migrations VALUES ('1797515777101-RemoveAssetReplacePermission', '2026-12-18T19:39:52.419Z');
 INSERT INTO public.kysely_migrations VALUES ('1797803890000-NullNonPositiveDimensions', '2026-12-18T19:39:52.420Z');
+INSERT INTO public.kysely_migrations VALUES ('1797954110099-UpdateOcrPendingResetTrigger', '2026-12-18T19:39:52.421Z');
 
 
 --
@@ -2303,7 +2306,7 @@ INSERT INTO public.migration_overrides VALUES ('trigger_asset_face_update_asset_
 INSERT INTO public.migration_overrides VALUES ('trigger_asset_face_set_asset_state', '{"sql": "CREATE OR REPLACE TRIGGER \"asset_face_set_asset_state\"\n  BEFORE INSERT ON \"asset_face\"\n  FOR EACH ROW\n  EXECUTE FUNCTION asset_face_set_asset_state();", "name": "asset_face_set_asset_state", "type": "trigger"}');
 INSERT INTO public.migration_overrides VALUES ('index_asset_face_personGroupId_ownerId_assetId_timeline_idx', '{"sql": "CREATE INDEX \"asset_face_personGroupId_ownerId_assetId_timeline_idx\" ON \"asset_face\" (\"personGroupId\", \"ownerId\", \"assetId\") WHERE (\"deletedAt\" IS NULL AND \"isVisible\" IS TRUE AND \"assetVisibility\" = ''timeline'' AND \"assetDeletedAt\" IS NULL);", "name": "asset_face_personGroupId_ownerId_assetId_timeline_idx", "type": "index"}');
 INSERT INTO public.migration_overrides VALUES ('trigger_passkey_updatedAt', '{"sql": "CREATE OR REPLACE TRIGGER \"passkey_updatedAt\"\n  BEFORE UPDATE ON \"passkey\"\n  FOR EACH ROW\n  EXECUTE FUNCTION updated_at();", "name": "passkey_updatedAt", "type": "trigger"}');
-INSERT INTO public.migration_overrides VALUES ('function_asset_ocr_set_is_pending_reset', '{"sql": "CREATE OR REPLACE FUNCTION asset_ocr_set_is_pending_reset()\n  RETURNS TRIGGER\n  LANGUAGE PLPGSQL\n  AS $$\n    BEGIN\n      UPDATE session_sync_checkpoint\n      SET \"isPendingReset\" = true\n      WHERE type = ''AssetOcrV1'';\n      RETURN NULL;\n    END\n  $$;", "name": "asset_ocr_set_is_pending_reset", "type": "function"}');
+INSERT INTO public.migration_overrides VALUES ('function_asset_ocr_set_is_pending_reset', '{"sql": "CREATE OR REPLACE FUNCTION asset_ocr_set_is_pending_reset()\n  RETURNS TRIGGER\n  LANGUAGE PLPGSQL\n  AS $$\n    BEGIN\n      INSERT INTO session_sync_checkpoint (\"sessionId\", \"type\", \"ack\", \"isPendingReset\")\n      SELECT \"id\", ''AssetOcrV1'', ''AssetOcrV1|00000000-0000-0000-0000-000000000000'', true\n      FROM session\n      FOR KEY SHARE SKIP LOCKED\n      ON CONFLICT (\"sessionId\", \"type\") DO UPDATE SET \"isPendingReset\" = true;\n      RETURN NULL;\n    END\n  $$;", "name": "asset_ocr_set_is_pending_reset", "type": "function"}');
 INSERT INTO public.migration_overrides VALUES ('trigger_asset_ocr_set_is_pending_reset', '{"sql": "CREATE OR REPLACE TRIGGER \"asset_ocr_set_is_pending_reset\"\n  AFTER TRUNCATE ON \"asset_ocr\"\n  FOR EACH STATEMENT\n  EXECUTE FUNCTION asset_ocr_set_is_pending_reset();", "name": "asset_ocr_set_is_pending_reset", "type": "trigger"}');
 
 
